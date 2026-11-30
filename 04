@@ -1,6 +1,3 @@
-SELECT RRN(t) AS fila, NUMEROTARJETARES, SUBESTADO,
-       VIGENCIAANTERIORTARJETA, VIGENCIAACTUALTARJETA
-FROM TCATV3DAT.MAESTARJ t
-WHERE SUBESTADO < 0
-   OR VIGENCIAANTERIORTARJETA < 0
-   OR VIGENCIAACTUALTARJETA < 0;
+[00:01:11] Fallo bulk insert (filas leidas=105,000, insertadas=90,000, transcurrido 00:01:06): SqlException - Received an invalid column length from the bcp client for colid 63.
+
+Mira esto, que puede ser el error?
