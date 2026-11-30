@@ -1,12 +1,12 @@
-SELECT DISTINCT A.NumeroTarjeta, 'C' AS Tipo, A.Marca
-FROM (
-    SELECT e.NumeroTarjeta, LEFT(CodigoProducto,1) Marca
-    FROM ETarjetas e WHERE e.ProcesadorOrigen = 'LOCAL'
-    UNION
-    SELECT e.NoTarjetaNuevo, LEFT(CodigoProducto,1)
-    FROM ETarjetas e
-    WHERE LEFT(e.NoTarjetaNuevo,1) NOT IN (' ','0') AND ProcesadorOrigen = 'LOCAL'
-) A
-WHERE LEFT(A.NumeroTarjeta,3) <> '100'
-  AND NOT EXISTS (SELECT 1 FROM BandejaATH.dbo.EquivalenciasTarjetas_Procesador et
-                  WHERE et.NumeroTarjetaHash = BandejaATH.dbo.ufn_Hashing(A.NumeroTarjeta));
+USE BandejaATH;
+
+-- ¿Cuándo se creó o modificó la tabla y los SP?
+SELECT name, type_desc, create_date, modify_date
+FROM sys.objects
+WHERE name IN ('EquivalenciasTarjetas_Procesador', 'EquivalenciasTarjetas',
+               'usp_EqCreateNP', 'usp_EqCifrarCtasTarjetasTCProcesador')
+ORDER BY modify_date DESC;
+
+-- ¿Cuántas tarjetas tiene la tabla y cuándo se insertó la última?
+SELECT COUNT(*) AS total, MAX(Equivalencia) AS ultima_equivalencia, MAX(UpdFecha) AS ultima_fecha
+FROM dbo.EquivalenciasTarjetas_Procesador;
