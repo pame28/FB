@@ -5,5 +5,5 @@ FROM sys.indexes i
 JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
 WHERE i.object_id IN (OBJECT_ID('dbo.EquivalenciasTarjetas'),
                       OBJECT_ID('dbo.EquivalenciasTarjetas_Procesador'),
-                      OBJECT_ID('dbo.EquivalenciasTarjetas_Procesador_BK20261118'))
+                      OBJECT_ID('dbo.EquivalenciasCtaTC'))
 ORDER BY tabla, indice;
