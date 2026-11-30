@@ -1,16 +1,37 @@
+/*=====================================================================
+  Normalizar dbo.EquivalenciasTarjetas_Procesador  (AMBIENTE DE PRUEBAS)
+  - Equivalencia vuelve a ser IDENTITY
+  - Se restauran los 4 DEFAULT que faltan (GenFecha, Marca, SincAS400, UserGen)
+  Fecha: 2026-11-30
+  Ejecutar por pasos, con el proceso de carga DETENIDO.
+=====================================================================*/
+USE [BandejaATH];
+GO
 
-Mira, asi deberia estar:
-USE [BandejaATH]
+/*---------------------------------------------------------------------
+  PASO 0. Anotar permisos actuales (el DROP los elimina). Guardar resultado.
+---------------------------------------------------------------------*/
+SELECT USER_NAME(grantee_principal_id) AS usuario, permission_name, state_desc
+FROM sys.database_permissions
+WHERE major_id = OBJECT_ID('dbo.EquivalenciasTarjetas_Procesador');
 GO
- 
-/****** Object:  Table [dbo].[EquivalenciasTarjetas_Procesador_BK20261118]    Script Date: 30/11/2026 14:33:26 ******/
-SET ANSI_NULLS ON
+
+/*---------------------------------------------------------------------
+  PASO 1. Respaldo
+---------------------------------------------------------------------*/
+SELECT * INTO dbo.EquivalenciasTarjetas_Procesador_Bk20261130
+FROM dbo.EquivalenciasTarjetas_Procesador;
 GO
- 
-SET QUOTED_IDENTIFIER ON
+
+/*---------------------------------------------------------------------
+  PASO 2. Tabla nueva idéntica, pero con IDENTITY
+  (nombres de constraints distintos: los originales ya existen en _BK20261118)
+---------------------------------------------------------------------*/
+SET ANSI_NULLS ON;
 GO
- 
-CREATE TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118](
+SET QUOTED_IDENTIFIER ON;
+GO
+CREATE TABLE [dbo].[EquivalenciasTarjetas_Procesador_New](
 	[Equivalencia] [bigint] IDENTITY(1000000001000000,1) NOT NULL,
 	[Tipo] [varchar](1) NULL,
 	[CtaEquivalencia] [bigint] NULL,
@@ -24,60 +45,63 @@ CREATE TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118](
 	[EquivalenciaAS400] [bigint] NULL,
 	[EsMigradoAS400] [bit] NULL,
 	[NumeroTarjetaHashWinServer] [varbinary](128) NULL,
-CONSTRAINT [PK_EquivalenciasTarjetass_Procesador] PRIMARY KEY NONCLUSTERED 
+ CONSTRAINT [PK_EquivalenciasTarjetass_Procesador_New] PRIMARY KEY NONCLUSTERED
 (
 	[Equivalencia] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
-) ON [PRIMARY]
-GO
- 
-ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118] ADD  CONSTRAINT [DF_EquivalenciasTarjetas_GenFecha_Procesador]  DEFAULT (getdate()) FOR [GenFecha]
-GO
- 
-ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118] ADD  CONSTRAINT [DF_EquivalenciasTarjetas_Marca_Procesador]  DEFAULT ('V') FOR [Marca]
-GO
- 
-ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118] ADD  CONSTRAINT [DF_EquivalenciasTarjetas_SincTC_Procesador]  DEFAULT ((0)) FOR [SincAS400]
-GO
- 
-ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118] ADD  CONSTRAINT [DF_EquivalenciasTarjetas_UserGen_Procesador]  DEFAULT (suser_name()) FOR [UserGen]
+) ON [PRIMARY];
 GO
 
-
-
-
-
-
-Asi está ahorita:
-
-
-USE [BandejaATH]
+ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_New] ADD CONSTRAINT [DF_EquivalenciasTarjetas_GenFecha_Procesador2]  DEFAULT (getdate())     FOR [GenFecha];
+ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_New] ADD CONSTRAINT [DF_EquivalenciasTarjetas_Marca_Procesador2]    DEFAULT ('V')           FOR [Marca];
+ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_New] ADD CONSTRAINT [DF_EquivalenciasTarjetas_SincTC_Procesador2]   DEFAULT ((0))           FOR [SincAS400];
+ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_New] ADD CONSTRAINT [DF_EquivalenciasTarjetas_UserGen_Procesador2]  DEFAULT (suser_name())  FOR [UserGen];
 GO
- 
-/****** Object:  Table [dbo].[EquivalenciasTarjetas_Procesador]    Script Date: 30/11/2026 14:32:55 ******/
-SET ANSI_NULLS ON
+
+/*---------------------------------------------------------------------
+  PASO 3. Pasar los datos (instantáneo, no copia filas) y cambiar nombres
+  Si algo falla, XACT_ABORT deshace todo.
+---------------------------------------------------------------------*/
+SET XACT_ABORT ON;
+BEGIN TRAN;
+
+    ALTER TABLE dbo.EquivalenciasTarjetas_Procesador
+        SWITCH TO dbo.EquivalenciasTarjetas_Procesador_New;
+
+    DROP TABLE dbo.EquivalenciasTarjetas_Procesador;
+
+    EXEC sp_rename 'dbo.EquivalenciasTarjetas_Procesador_New', 'EquivalenciasTarjetas_Procesador';
+    EXEC sp_rename 'dbo.PK_EquivalenciasTarjetass_Procesador_New', 'PK_EquivalenciasTarjetass_Procesador2', 'OBJECT';
+
+COMMIT;
 GO
- 
-SET QUOTED_IDENTIFIER ON
+
+/*---------------------------------------------------------------------
+  PASO 4. Ajustar el contador al máximo existente (1000000004707707)
+---------------------------------------------------------------------*/
+DBCC CHECKIDENT ('dbo.EquivalenciasTarjetas_Procesador', RESEED);
+DBCC CHECKIDENT ('dbo.EquivalenciasTarjetas_Procesador', NORESEED);  -- muestra el valor actual
 GO
- 
-CREATE TABLE [dbo].[EquivalenciasTarjetas_Procesador](
-	[Equivalencia] [bigint] NOT NULL,
-	[Tipo] [varchar](1) NULL,
-	[CtaEquivalencia] [bigint] NULL,
-	[NumeroTarjeta] [varbinary](128) NULL,
-	[NumeroTarjetaHash] [varbinary](128) NULL,
-	[GenFecha] [datetime] NULL,
-	[UpdFecha] [datetime] NULL,
-	[Marca] [varchar](1) NULL,
-	[SincAS400] [bit] NOT NULL,
-	[UserGen] [varchar](50) NULL,
-	[EquivalenciaAS400] [bigint] NULL,
-	[EsMigradoAS400] [bit] NULL,
-	[NumeroTarjetaHashWinServer] [varbinary](128) NULL,
-CONSTRAINT [PK_EquivalenciasTarjetass_Procesador2] PRIMARY KEY NONCLUSTERED 
-(
-	[Equivalencia] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
-) ON [PRIMARY]
+
+/*---------------------------------------------------------------------
+  PASO 5. Verificar
+---------------------------------------------------------------------*/
+-- 5a. Mismo total que antes (3,650,402) y mismo máximo
+SELECT COUNT(*) AS total, MAX(Equivalencia) AS maximo
+FROM dbo.EquivalenciasTarjetas_Procesador;
+
+-- 5b. Prueba de inserción (se deshace)
+BEGIN TRAN;
+    INSERT INTO dbo.EquivalenciasTarjetas_Procesador (NumeroTarjeta, Tipo, Marca)
+    VALUES (CAST('0000000000000000' AS varbinary(128)), 'C', 'V');
+
+    SELECT TOP 1 Equivalencia, GenFecha, SincAS400, UserGen
+    FROM dbo.EquivalenciasTarjetas_Procesador
+    ORDER BY Equivalencia DESC;      -- debe mostrar 1000000004707708
+ROLLBACK;
 GO
+
+/*---------------------------------------------------------------------
+  PASO 6. Volver a dar los permisos anotados en el PASO 0, por ejemplo:
+  GRANT SELECT, INSERT, UPDATE ON dbo.EquivalenciasTarjetas_Procesador TO [usuario];
+---------------------------------------------------------------------*/
