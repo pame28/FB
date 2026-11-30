@@ -1,5 +1,56 @@
-USE BandejaATH;
-SELECT 'Original' AS tabla,
-       COLUMNPROPERTY(OBJECT_ID('dbo.EquivalenciasTarjetas'), 'Equivalencia', 'IsIdentity') AS es_autonumerico,
-       IDENT_CURRENT('dbo.EquivalenciasTarjetas') AS contador_actual,
-       (SELECT MAX(Equivalencia) FROM dbo.EquivalenciasTarjetas) AS maximo;
+USE [BandejaATH]
+
+GO
+ 
+/****** Object:  Table [dbo].[EquivalenciasTarjetas_Procesador]    Script Date: 30/11/2026 14:32:55 ******/
+
+SET ANSI_NULLS ON
+
+GO
+ 
+SET QUOTED_IDENTIFIER ON
+
+GO
+ 
+CREATE TABLE [dbo].[EquivalenciasTarjetas_Procesador](
+
+	[Equivalencia] [bigint] NOT NULL,
+
+	[Tipo] [varchar](1) NULL,
+
+	[CtaEquivalencia] [bigint] NULL,
+
+	[NumeroTarjeta] [varbinary](128) NULL,
+
+	[NumeroTarjetaHash] [varbinary](128) NULL,
+
+	[GenFecha] [datetime] NULL,
+
+	[UpdFecha] [datetime] NULL,
+
+	[Marca] [varchar](1) NULL,
+
+	[SincAS400] [bit] NOT NULL,
+
+	[UserGen] [varchar](50) NULL,
+
+	[EquivalenciaAS400] [bigint] NULL,
+
+	[EsMigradoAS400] [bit] NULL,
+
+	[NumeroTarjetaHashWinServer] [varbinary](128) NULL,
+
+CONSTRAINT [PK_EquivalenciasTarjetass_Procesador2] PRIMARY KEY NONCLUSTERED 
+
+(
+
+	[Equivalencia] ASC
+
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
+
+) ON [PRIMARY]
+
+GO
+ 
+ 
+ 
