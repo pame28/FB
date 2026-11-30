@@ -1,12 +1,5 @@
 USE BandejaATH;
-
--- ¿Cuándo se creó o modificó la tabla y los SP?
-SELECT name, type_desc, create_date, modify_date
-FROM sys.objects
-WHERE name IN ('EquivalenciasTarjetas_Procesador', 'EquivalenciasTarjetas',
-               'usp_EqCreateNP', 'usp_EqCifrarCtasTarjetasTCProcesador')
-ORDER BY modify_date DESC;
-
--- ¿Cuántas tarjetas tiene la tabla y cuándo se insertó la última?
-SELECT COUNT(*) AS total, MAX(Equivalencia) AS ultima_equivalencia, MAX(UpdFecha) AS ultima_fecha
-FROM dbo.EquivalenciasTarjetas_Procesador;
+SELECT 'Original' AS tabla,
+       COLUMNPROPERTY(OBJECT_ID('dbo.EquivalenciasTarjetas'), 'Equivalencia', 'IsIdentity') AS es_autonumerico,
+       IDENT_CURRENT('dbo.EquivalenciasTarjetas') AS contador_actual,
+       (SELECT MAX(Equivalencia) FROM dbo.EquivalenciasTarjetas) AS maximo;
