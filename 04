@@ -1,96 +1,12 @@
-USE [BandejaATH]
-GO
-/****** Object:  StoredProcedure [dbo].[usp_EqCifrarCtasTarjetasTCProcesador]    Script Date: 30/11/2026 12:49:04 ******/
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
-
--- =============================================
--- Author:		<Alex M. Gonzalez>
--- Create date: <2011-09-13>
--- Description:	<Cifra los datos post insercion>
--- =============================================
-ALTER PROCEDURE [dbo].[usp_EqCifrarCtasTarjetasTCProcesador] 
-	-- Add the parameters for the stored procedure here
-AS
-BEGIN
-	-- SET NOCOUNT ON added to prevent extra result sets from
-	-- interfering with SELECT statements.
-	SET NOCOUNT ON;
-
-    -- Insert statements for procedure here
-    --#######################################################
-    --##Cifra todas las cuentas que no han sido cifradas
-    --#######################################################
-	set rowcount 1
-
-	declare @equivalencia			bigint
-	declare @NumeroCuenta			varchar(13)
-	declare @encryptedNumeroCuenta	varbinary(128)
-	select 
-		@equivalencia	= CtaEquivalencia 
-		,@NumeroCuenta	= cast(NumeroCuenta as varchar(13))
-		from EquivalenciasCtaTC
-		where NumeroCuentaHash is null
-
-	 while @@ROWCOUNT > 0
-		begin
-
-			if ISNUMERIC(@NumeroCuenta) = 1
-				begin
-					exec  dbo.usp_Cifrar_EquivalenciasCtaTC_NumeroCuenta @NumeroCuenta,@encryptedNumeroCuenta OUTPUT
-					update dbo.EquivalenciasCtaTC 
-						set 
-							NumeroCuenta		=	@encryptedNumeroCuenta 
-							,NumeroCuentaHash	=   dbo.ufn_Hashing(@NumeroCuenta)
-							,UpdFecha			=	GETDATE()
-					where CtaEquivalencia = @equivalencia    			
-				end					
-			select 
-				@equivalencia	= CtaEquivalencia 
-				,@NumeroCuenta	= cast(NumeroCuenta as varchar(13))
-				from EquivalenciasCtaTC
-				where NumeroCuentaHash is null
-		end
-
-	set rowcount 0	
-    --#######################################################
-    --##Cifra todos los numeros de tarjeta que no han sido cifrados
-    --#######################################################
-	set rowcount 1
-
-	declare @NumeroTarjeta			varchar(16)
-	declare @encryptedNumeroTarjeta	varbinary(128)
-
-	select 
-		@equivalencia	= Equivalencia 
-		,@NumeroTarjeta = cast(NumeroTarjeta as varchar(16))
-		from EquivalenciasTarjetas_Procesador
-		where NumeroTarjetaHash is null
-
-	 while @@ROWCOUNT > 0
-		begin
-
-			if ISNUMERIC(@NumeroTarjeta) = 1
-				begin
-					exec dbo.usp_Cifrar_EquivalenciasTarjetas_NumeroTarjeta @NumeroTarjeta,@encryptedNumeroTarjeta OUTPUT
-					update dbo.EquivalenciasTarjetas_Procesador
-						set 
-							NumeroTarjeta		=	@encryptedNumeroTarjeta
-							,NumeroTarjetaHash	=   dbo.ufn_Hashing(@NumeroTarjeta)
-							,NumeroTarjetaHashWinServer = dbo.ufn_HashingWinServer(@NumeroTarjeta)
-							,UpdFecha			=	GETDATE()
-					where Equivalencia = @equivalencia   			
-				end					
-
-			select 
-				@equivalencia	= Equivalencia 
-				,@NumeroTarjeta = cast(NumeroTarjeta as varchar(16))
-				from EquivalenciasTarjetas_Procesador
-				where NumeroTarjetaHash is null
-		end
-
-	set rowcount 0	
-	
-END
+SELECT DISTINCT A.NumeroTarjeta, 'C' AS Tipo, A.Marca
+FROM (
+    SELECT e.NumeroTarjeta, LEFT(CodigoProducto,1) Marca
+    FROM ETarjetas e WHERE e.ProcesadorOrigen = 'LOCAL'
+    UNION
+    SELECT e.NoTarjetaNuevo, LEFT(CodigoProducto,1)
+    FROM ETarjetas e
+    WHERE LEFT(e.NoTarjetaNuevo,1) NOT IN (' ','0') AND ProcesadorOrigen = 'LOCAL'
+) A
+WHERE LEFT(A.NumeroTarjeta,3) <> '100'
+  AND NOT EXISTS (SELECT 1 FROM BandejaATH.dbo.EquivalenciasTarjetas_Procesador et
+                  WHERE et.NumeroTarjetaHash = BandejaATH.dbo.ufn_Hashing(A.NumeroTarjeta));
