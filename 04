@@ -1,87 +1,17 @@
-CREATE PROCEDURE [dbo].[usp_EqCreateNP]
-	@Archivo VARCHAR(50)
-AS
-BEGIN
-    -- SET NOCOUNT ON added to prevent extra result sets from
-    -- interfering with SELECT statements.
-    SET NOCOUNT ON;
-    
-    IF (@Archivo='701TARDESNP')
-    BEGIN
-		/*#####################################################
-		* Actualiza los numeros de cuenta para que tenga 13 posiciones
-		*######################################################*/
-		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Actualiza los numeros de cuenta para que tenga 13 posiciones'
-		UPDATE ETarjetas
-		SET NoUsuario = right('00000000' + NoUsuario, 13)
-		WHERE ProcesadorOrigen = 'LOCAL'
-		
-		/*##########################################################################
-		* Verificamos las nuevas tarjetas para Insertar a la tabla de equivalencias
-		*##########################################################################*/
-		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Verificamos las nuevas tarjetas para Insertar a la tabla de equivalencias'
-        INSERT INTO BandejaATH.dbo.EquivalenciasTarjetas(NumeroTarjeta, Tipo, Marca)
-        SELECT DISTINCT CAST(A.NumeroTarjeta AS VARBINARY(128)) NumeroTarjeta, 'C', A.Marca Marca
-        FROM   (
-                   SELECT e.NumeroTarjeta, Left(CodigoProducto,1) Marca
-                   FROM   ETarjetas e with(nolock) where e.ProcesadorOrigen = 'LOCAL'
-                   UNION --Reposicion de tarjetas
-                   SELECT e.NoTarjetaNuevo,Left(CodigoProducto,1) Marca
-                   FROM   ETarjetas e with(nolock)
-                   WHERE  LEFT(e.NoTarjetaNuevo ,1)!= ' '
-                          AND LEFT(e.NoTarjetaNuevo ,1)!= '0'
-						  AND ProcesadorOrigen = 'LOCAL'
-               ) A
-        WHERE LEFT(A.NumeroTarjeta, 3) <> '100' AND   NOT EXISTS(
-                   SELECT 1
-                   FROM   BandejaATH.dbo.EquivalenciasTarjetas et with(nolock)
-                   WHERE  et.NumeroTarjetaHash = BandejaATH.dbo.ufn_Hashing(a.NumeroTarjeta)
-        )
-        
-        /*##########################################################################
-		* Insertamos las cuentas nuevas que vengan en el archivo de Tarjetas para agregarlas
-		*##########################################################################*/
-		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Insertamos las cuentas nuevas que vengan en el archivo de Tarjetas para agregarlas'
-		INSERT INTO BandejaATH.dbo.EquivalenciasCtaTC(NumeroCuenta,Marca)
-		SELECT DISTINCT cast(e.NoUsuario AS VARBINARY(128)) NumeroCuenta, Left(CodigoProducto,1) Marca
-		  FROM ETarjetas e with(nolock)
-		WHERE left(e.NoUsuario, 3) <> '500'  AND ProcesadorOrigen = 'LOCAL' AND NOT EXISTS (SELECT 1 FROM BandejaATH.dbo.EquivalenciasCtaTC ect with(nolock)
-		                  WHERE ect.NumeroCuentaHash = BandejaATH.dbo.ufn_Hashing(e.NoUsuario))
-		
-		/*###########################################################################
-        * Cifra los datos post insercion 
-        *#############################################################################*/
-		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Cifra los datos post insercion '
-        EXEC BandejaATH.dbo.usp_EqCifrarCtasTarjetasTC
-               
-    END
-    
-    IF (@Archivo='701USUDESNP')
-    BEGIN
-    	/*#####################################################
-		* Actualiza los numeros de cuenta para que tenga 13 posiciones
-		*######################################################*/
-		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Actualiza los numeros de cuenta para que tenga 13 posiciones'
-    
-		UPDATE EUsuarios
-    	SET NoUsuario = right('00000000' + NoUsuario, 13)
-		WHERE ProcesadorOrigen = 'LOCAL'
-    	
-    	/*##########################################################################
-		* Insertamos las cuentas nuevas
-		*##########################################################################*/
+USE BandejaATH;
+DECLARE @tabla sysname = 'dbo.EquivalenciasTarjetas';  -- en pruebas: 'dbo.EquivalenciasTarjetas_Procesador'
 
-		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Insertamos las cuentas nuevas'
-    	INSERT INTO BandejaATH.dbo.EquivalenciasCtaTC(NumeroCuenta,Marca)
-		SELECT cast(e.NoUsuario AS VARBINARY(128)) NumeroCuenta, Left(CodigoProducto,1) Marca FROM EUsuarios e with(nolock)
-		WHERE LEFT(e.NoUsuario,2) <> '500'  AND ProcesadorOrigen = 'LOCAL' AND  NOT EXISTS (SELECT 1 FROM BandejaATH.dbo.EquivalenciasCtaTC ect with(nolock)
-		                  WHERE ect.NumeroCuentaHash = BandejaATH.dbo.ufn_Hashing(e.NoUsuario))
-		                  
-		/*###########################################################################
-        * Cifra los datos post insercion 
-        *#############################################################################*/
-		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Cifra los datos post insercion '
-        EXEC BandejaATH.dbo.usp_EqCifrarCtasTarjetasTC     
-    END
-END
-GO
+-- Definición de la columna
+SELECT c.name, TYPE_NAME(c.user_type_id) AS tipo, c.is_nullable,
+       c.is_identity, c.is_computed,
+       dc.name AS default_name, dc.definition AS default_def,
+       cc.definition AS formula_calculada
+FROM sys.columns c
+LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
+LEFT JOIN sys.computed_columns  cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
+WHERE c.object_id = OBJECT_ID(@tabla) AND c.name = 'Equivalencia';
+
+-- Triggers de la tabla
+SELECT name, is_instead_of_trigger, is_disabled
+FROM sys.triggers
+WHERE parent_id = OBJECT_ID(@tabla);
