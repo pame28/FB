@@ -1,292 +1,87 @@
-[00:12:03] Fallo PostParseo 701TARDESNP (tras 00:07:29): SqlException - Cannot insert the value NULL into column 'Equivalencia', table 'BandejaATH.dbo.EquivalenciasTarjetas_Procesador'; column does not allow nulls. INSERT fails.  The statement has been terminated.
-
-CREATE PROCEDURE [dbo].[usp_PostParseoNP] 
+CREATE PROCEDURE [dbo].[usp_EqCreateNP]
 	@Archivo VARCHAR(50)
 AS
 BEGIN
-
     -- SET NOCOUNT ON added to prevent extra result sets from
-
     -- interfering with SELECT statements.
-
     SET NOCOUNT ON;
-
+    
     IF (@Archivo='701TARDESNP')
     BEGIN
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP'
-		EXEC usp_LimpiarNulosNP @Archivo
-
-		ALTER INDEX IX_CuentasTarjetas ON dbo.ETarjetas REBUILD;
-		ALTER INDEX IX_ETarjetas ON dbo.ETarjetas REBUILD;
-		ALTER INDEX idx_NoTarjetaRptFinan ON dbo.ETarjetas REBUILD;
-		ALTER INDEX idx_EstHabilitar ON dbo.ETarjetas REBUILD;
-
 		/*#####################################################
-
-		* Corregimos los nombres de las tarjetas en un campo nuevo
-
+		* Actualiza los numeros de cuenta para que tenga 13 posiciones
 		*######################################################*/
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: Corregimos los nombres de las tarjetas en un campo nuevo - ETarjetas Procesador Local'
-
-		UPDATE ETarjetas SET
-			NombreTarjetaImprimir = dbo.ufn_NombreTarjeta(NombreCliente,'/')
-			,NoCuentaClaro = NoUsuario
-			WHERE ProcesadorOrigen = 'LOCAL'
-
-		UPDATE ETarjetas SET NombreTarjeta=NombreTarjeta+' '
-		WHERE CharIndex(' ', NombreTarjeta)=0 AND ProcesadorOrigen='LOCAL'
-
-		UPDATE ETarjetas SET ApellidoTarjeta=ApellidoTarjeta+' '
-		WHERE CharIndex(' ', ApellidoTarjeta)=0 AND ProcesadorOrigen='LOCAL'
-
-		/*#####################################################
-		* Creamos las nuevas equivalencias
-		*######################################################*/
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: Creamos las nuevas equivalencias - ETarjetas Procesador Local'
-		EXEC usp_EqCreateNP @Archivo
-
-        /*############################################################################
-
-        * Coloca las equivalencias en el archivo
-
-        *#############################################################################*/
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: Coloca las equivalencias en el archivo - ETarjetas Procesador Local'
-        EXEC usp_EqUpdateNP @Archivo
-
-        /*############################################################################
-        * Actualizamos el campo que se utiliza para identificar la tarjetas titulares de las empresas
-        * Ya que la CNBS exige que se mantenga el numero de operacion
-        *#############################################################################*/
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: Actualizamos el campo que se utiliza para identificar la tarjetas titulares de las empresas  - ETarjetas Procesador Local'
-
-        UPDATE e
-		SET e.NoEmpleadoCtaEmpresa = 'T'
-		FROM ETarjetas e
-		INNER JOIN TarjetasTitulares tt
-		ON e.NumeroTarjeta = tt.NumeroTarjeta
-		WHERE e.ProcesadorOrigen = 'LOCAL'
-
-    END
-
-    IF (@Archivo='701USUDESNP')
-
-    BEGIN
-
-		EXEC usp_LimpiarNulosNP @Archivo
-
-		ALTER INDEX Idx_Usuarios ON dbo.EUsuarios REBUILD;
-		ALTER INDEX idx_UsuariosModeloLiq ON dbo.EUsuarios REBUILD;
-
-    	/*#####################################################
-		* Creamos las nuevas cuentas
-		*######################################################*/
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: Creamos las nuevas cuentas - EUsuarios Procesador Local'
- 
-		Update EUsuarios Set NoCuentaClaro = NoUsuario WHERE ProcesadorOrigen = 'LOCAL'
- 
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: usp_EqCreate'
-
-    	EXEC usp_EqCreateNP @Archivo
-
-        /*###########################################################################
-        * Colocamos las equivalencias de las Cuentas 
-        *#############################################################################*/
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: Colocamos las equivalencias de las Cuentas - EUsuarios Procesador Local'
-        EXEC usp_EqUpdateNP @Archivo
-
-    END
-
-    IF(@Archivo  = '701CABLIQNP')
-	BEGIN
-
-		EXEC usp_LimpiarNulosNP @Archivo
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP - HEstadoCuenta Procesador Local'
-
-		Update HEstadoCuenta Set NoCuentaClaro = No_Cuenta
-
-		/*###########################################################################
-        * Colocamos las equivalencias de las Cuentas 
-        *#############################################################################*/
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: Colocamos las equivalencias de las Cuentas - HEstadoCuenta Procesador Local'
-
-         EXEC usp_EqUpdateNP @Archivo
- 
-    END
- 
-	IF(@Archivo  = '701FINACIAMIENTONP')
-	BEGIN
-
-		EXEC usp_LimpiarNulosNP @Archivo
-
-		/*###########################################################################
-        * Colocamos las equivalencias de las Cuentas 
-        *#############################################################################*/
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: Colocamos las equivalencias de las Cuentas - Financiamientos Procesador Local'
-        EXEC usp_EqUpdateNP @Archivo 
-
-    END 
-
-	IF(@Archivo  = '701DETLIQNP')
-	BEGIN
-
-		EXEC usp_LimpiarNulosNP @Archivo
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP - DEstadoCuenta Procesador Local'
-
-		Update DEstadoCuenta Set NoCuentaClaro = EC_DETALLENO_CUENTA
-
- 
-		/*###########################################################################
-        * Colocamos las equivalencias de las Cuentas 
-        *#############################################################################*/
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: usp_EqUpdate Colocamos las equivalencias de las Cuentas - DEstadoCuenta Procesador Local'
-		EXEC usp_EqUpdateNP @Archivo
-
-	END	
-
-	IF(@Archivo  = '701PCRENDIRNP')
-
-	BEGIN
-
-		EXEC usp_LimpiarNulosNP @Archivo
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP - DRendicion Procesador Local'
-
-		ALTER INDEX idx_CuentaTarjeta ON dbo.DRendicion REBUILD;
- 
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: ACTUALIZACION NoCuentaClaro - DRendicion Procesador Local'
-
-		Update DRendicion Set NoCuentaClaro = NumeroCuenta
+		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Actualiza los numeros de cuenta para que tenga 13 posiciones'
+		UPDATE ETarjetas
+		SET NoUsuario = right('00000000' + NoUsuario, 13)
 		WHERE ProcesadorOrigen = 'LOCAL'
-
+		
+		/*##########################################################################
+		* Verificamos las nuevas tarjetas para Insertar a la tabla de equivalencias
+		*##########################################################################*/
+		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Verificamos las nuevas tarjetas para Insertar a la tabla de equivalencias'
+        INSERT INTO BandejaATH.dbo.EquivalenciasTarjetas(NumeroTarjeta, Tipo, Marca)
+        SELECT DISTINCT CAST(A.NumeroTarjeta AS VARBINARY(128)) NumeroTarjeta, 'C', A.Marca Marca
+        FROM   (
+                   SELECT e.NumeroTarjeta, Left(CodigoProducto,1) Marca
+                   FROM   ETarjetas e with(nolock) where e.ProcesadorOrigen = 'LOCAL'
+                   UNION --Reposicion de tarjetas
+                   SELECT e.NoTarjetaNuevo,Left(CodigoProducto,1) Marca
+                   FROM   ETarjetas e with(nolock)
+                   WHERE  LEFT(e.NoTarjetaNuevo ,1)!= ' '
+                          AND LEFT(e.NoTarjetaNuevo ,1)!= '0'
+						  AND ProcesadorOrigen = 'LOCAL'
+               ) A
+        WHERE LEFT(A.NumeroTarjeta, 3) <> '100' AND   NOT EXISTS(
+                   SELECT 1
+                   FROM   BandejaATH.dbo.EquivalenciasTarjetas et with(nolock)
+                   WHERE  et.NumeroTarjetaHash = BandejaATH.dbo.ufn_Hashing(a.NumeroTarjeta)
+        )
+        
+        /*##########################################################################
+		* Insertamos las cuentas nuevas que vengan en el archivo de Tarjetas para agregarlas
+		*##########################################################################*/
+		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Insertamos las cuentas nuevas que vengan en el archivo de Tarjetas para agregarlas'
+		INSERT INTO BandejaATH.dbo.EquivalenciasCtaTC(NumeroCuenta,Marca)
+		SELECT DISTINCT cast(e.NoUsuario AS VARBINARY(128)) NumeroCuenta, Left(CodigoProducto,1) Marca
+		  FROM ETarjetas e with(nolock)
+		WHERE left(e.NoUsuario, 3) <> '500'  AND ProcesadorOrigen = 'LOCAL' AND NOT EXISTS (SELECT 1 FROM BandejaATH.dbo.EquivalenciasCtaTC ect with(nolock)
+		                  WHERE ect.NumeroCuentaHash = BandejaATH.dbo.ufn_Hashing(e.NoUsuario))
+		
 		/*###########################################################################
-        * Colocamos las equivalencias de las Cuentas 
+        * Cifra los datos post insercion 
         *#############################################################################*/
+		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Cifra los datos post insercion '
+        EXEC BandejaATH.dbo.usp_EqCifrarCtasTarjetasTC
+               
+    END
+    
+    IF (@Archivo='701USUDESNP')
+    BEGIN
+    	/*#####################################################
+		* Actualiza los numeros de cuenta para que tenga 13 posiciones
+		*######################################################*/
+		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Actualiza los numeros de cuenta para que tenga 13 posiciones'
+    
+		UPDATE EUsuarios
+    	SET NoUsuario = right('00000000' + NoUsuario, 13)
+		WHERE ProcesadorOrigen = 'LOCAL'
+    	
+    	/*##########################################################################
+		* Insertamos las cuentas nuevas
+		*##########################################################################*/
 
-         EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: usp_EqUpdate - DRendicion Procesador Local'
-
-		 EXEC usp_EqUpdateNP @Archivo
-
-		  EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: Colocamos las equivalencias de las Cuentas - DRendicion Procesador Local'
-
-         Update
-			dbo.DRendicion
-         Set
-			FechaCarga = GETDATE()
-         Where	FechaCarga Is Null AND ProcesadorOrigen = 'LOCAL'																   																								  
-
-	END
-
-	IF(@Archivo  = '701FIADORESNP')
-
-	BEGIN
-
-		 EXEC usp_LimpiarNulosNP @Archivo
-
-		 EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: NoCuentaClaro - EMaestroFiadores Procesador Local'
- 
-		Update EMaestroFiadores Set NoCuentaClaro = NoUsuario WHERE ProcesadorOrigen = 'LOCAL'
- 
+		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Insertamos las cuentas nuevas'
+    	INSERT INTO BandejaATH.dbo.EquivalenciasCtaTC(NumeroCuenta,Marca)
+		SELECT cast(e.NoUsuario AS VARBINARY(128)) NumeroCuenta, Left(CodigoProducto,1) Marca FROM EUsuarios e with(nolock)
+		WHERE LEFT(e.NoUsuario,2) <> '500'  AND ProcesadorOrigen = 'LOCAL' AND  NOT EXISTS (SELECT 1 FROM BandejaATH.dbo.EquivalenciasCtaTC ect with(nolock)
+		                  WHERE ect.NumeroCuentaHash = BandejaATH.dbo.ufn_Hashing(e.NoUsuario))
+		                  
 		/*###########################################################################
-        * Colocamos las equivalencias de las Cuentas 
+        * Cifra los datos post insercion 
         *#############################################################################*/
-
-		 EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: Colocamos las equivalencias de las Cuentas - EMaestroFiadores Procesador Local'
-		 EXEC usp_EqUpdateNP @Archivo
-
-	END
-
-	IF(@Archivo  = '701CUO_PENDNP')
-
-	BEGIN
-
-		EXEC usp_LimpiarNulosNP @Archivo
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: NoCuentaClaro - CuotasPendientes Procesador Local'
- 
-		Update CuotasPendientes Set NoCuentaClaro = NumeroCuenta WHERE ProcesadorOrigen = 'LOCAL'
-
-		/*###########################################################################
-        * Colocamos las equivalencias de las Cuentas y Tarjetas en el archivo de Cuotas Pendientes (Extras) 
-        *#############################################################################*/
-
-        EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: usp_EqUpdateNP - CuotasPendientes Procesador Local'
-
-		EXEC usp_EqUpdateNP @Archivo
-
-	END
- 
-	IF(@Archivo  = '701CONTRATOSNP')
-
-	BEGIN
-
-		EXEC usp_LimpiarNulosNP @Archivo
-
-		 EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: usp_EqUpdateNP - BandejaContratos Procesador Local'
-
-		EXEC usp_EqUpdateNP @Archivo
-
-	END
- 
-	IF(@Archivo  = '701POSICIONNP')
-
-	BEGIN
-
-		EXEC usp_LimpiarNulosNP @Archivo
-
-		 EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: usp_EqUpdateNP - EPosicionDiaria Procesador Local'
- 
-		ALTER INDEX [idx_CuentaTarjeta] ON [dbo].[EPosicionDiaria] REBUILD;
-		ALTER INDEX [idx_NumeroTarjeta] ON [dbo].[EPosicionDiaria] REBUILD;
- 
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: NoCuentaClaro'
-
-		Update EPosicionDiaria Set NoCuentaClaro = NoUsuario WHERE ProcesadorOrigen = 'LOCAL'
- 
-		/*###########################################################################
-        * Colocamos las equivalencias de las Cuentas y Tarjetas en el archivo de Posicion Diaria 
-        *#############################################################################*/
-
-        EXEC usp_logProcesoTC @Archivo, 'usp_PostParseoNP: usp_EqUpdateNP - EPosicionDiaria Procesador Local'
-
-		EXEC usp_EqUpdateNP @Archivo
- 
-		/*###########################################################################
-		*ACTUALIZAMOS LA TASA DE INTERES DE LAS TARJETAS CON TASA CERO
-		*############################################################################*/
-
-		EXEC usp_logProcesoTC @Archivo, 'usp_PostParseo: ACTUALIZAMOS LA TASA DE INTERES - EPosicionDiaria Procesador Local'
-
-		UPDATE A
-		SET A.TNAInteresConsumoFinanML=B.TasaML,A.TNAInteresFinanciacionAdeML=B.TasaML,A.TNAInteresConsumoFinanUSD=B.TasaUSD,A.TNAInteresFinanciacionAdeUSD=B.TasaUSD
-		FROM [EPosicionDiaria] AS A
-		INNER JOIN [dbo].[ParModelosLiquidacion] AS B
-		ON A.ModeloLiquidacion = B.ModeloLiquidacion
-		WHERE A.NUMEROTARJETA <> '0000000000000000' AND A.TNAInteresConsumoFinanML = 0 AND
-		A.TNAInteresFinanciacionAdeML=0 AND A.TNAInteresConsumoFinanUSD = 0 AND A.TNAInteresFinanciacionAdeUSD = 0
-		AND A.ProcesadorOrigen = 'LOCAL'
-
-	END
-
- 
-	IF(@Archivo  = '701_Parametria_Tabla49')
-
-	BEGIN
-
-	 EXEC usp_logProcesoTC @Archivo, 'usp_PostParseo: Usp_ActualizaTasasModLiq'
-
-	 EXEC Usp_ActualizaTasasModLiq
-
-	END
- 
+		EXEC usp_logProcesoTC @Archivo, 'usp_EqCreateNP: Cifra los datos post insercion '
+        EXEC BandejaATH.dbo.usp_EqCifrarCtasTarjetasTC     
+    END
 END
+GO
