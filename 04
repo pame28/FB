@@ -1,56 +1,42 @@
 USE [BandejaATH]
-
 GO
  
-/****** Object:  Table [dbo].[EquivalenciasTarjetas_Procesador]    Script Date: 30/11/2026 14:32:55 ******/
-
+/****** Object:  Table [dbo].[EquivalenciasTarjetas_Procesador_BK20261118]    Script Date: 30/11/2026 14:33:26 ******/
 SET ANSI_NULLS ON
-
 GO
  
 SET QUOTED_IDENTIFIER ON
-
 GO
  
-CREATE TABLE [dbo].[EquivalenciasTarjetas_Procesador](
-
-	[Equivalencia] [bigint] NOT NULL,
-
+CREATE TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118](
+	[Equivalencia] [bigint] IDENTITY(1000000001000000,1) NOT NULL,
 	[Tipo] [varchar](1) NULL,
-
 	[CtaEquivalencia] [bigint] NULL,
-
 	[NumeroTarjeta] [varbinary](128) NULL,
-
 	[NumeroTarjetaHash] [varbinary](128) NULL,
-
 	[GenFecha] [datetime] NULL,
-
 	[UpdFecha] [datetime] NULL,
-
 	[Marca] [varchar](1) NULL,
-
 	[SincAS400] [bit] NOT NULL,
-
 	[UserGen] [varchar](50) NULL,
-
 	[EquivalenciaAS400] [bigint] NULL,
-
 	[EsMigradoAS400] [bit] NULL,
-
 	[NumeroTarjetaHashWinServer] [varbinary](128) NULL,
-
-CONSTRAINT [PK_EquivalenciasTarjetass_Procesador2] PRIMARY KEY NONCLUSTERED 
-
+CONSTRAINT [PK_EquivalenciasTarjetass_Procesador] PRIMARY KEY NONCLUSTERED 
 (
-
 	[Equivalencia] ASC
-
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
-
 ) ON [PRIMARY]
-
 GO
  
+ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118] ADD  CONSTRAINT [DF_EquivalenciasTarjetas_GenFecha_Procesador]  DEFAULT (getdate()) FOR [GenFecha]
+GO
  
+ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118] ADD  CONSTRAINT [DF_EquivalenciasTarjetas_Marca_Procesador]  DEFAULT ('V') FOR [Marca]
+GO
  
+ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118] ADD  CONSTRAINT [DF_EquivalenciasTarjetas_SincTC_Procesador]  DEFAULT ((0)) FOR [SincAS400]
+GO
+ 
+ALTER TABLE [dbo].[EquivalenciasTarjetas_Procesador_BK20261118] ADD  CONSTRAINT [DF_EquivalenciasTarjetas_UserGen_Procesador]  DEFAULT (suser_name()) FOR [UserGen]
+GO
