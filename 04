@@ -1,8 +1,9 @@
-SELECT r.session_id, r.status, r.wait_type, r.blocking_session_id,
-       r.total_elapsed_time / 60000 AS minutos,
-       SUBSTRING(t.text, r.statement_start_offset/2 + 1,
-         (CASE WHEN r.statement_end_offset = -1 THEN DATALENGTH(t.text)
-               ELSE r.statement_end_offset END - r.statement_start_offset)/2 + 1) AS sentencia_actual
-FROM sys.dm_exec_requests r
-CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t
-WHERE r.session_id = 137;
+USE BandejaATH;
+SELECT OBJECT_NAME(i.object_id) AS tabla, i.name AS indice,
+       COL_NAME(ic.object_id, ic.column_id) AS columna, ic.is_included_column
+FROM sys.indexes i
+JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+WHERE i.object_id IN (OBJECT_ID('dbo.EquivalenciasTarjetas'),
+                      OBJECT_ID('dbo.EquivalenciasTarjetas_Procesador'),
+                      OBJECT_ID('dbo.EquivalenciasTarjetas_Procesador_BK20261118'))
+ORDER BY tabla, indice;
