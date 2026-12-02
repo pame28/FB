@@ -1,53 +1,44 @@
-USE [BPTarjetas_PRD]
+USE [BPTarjetas]
 GO
- 
-/****** Object:  StoredProcedure [dbo].[usp_SobresSelectTarjetas]    Script Date: 2/12/2026 15:49:47 ******/
+/****** Object:  StoredProcedure [dbo].[usp_SobresSelectTarjetasProcesador]    Script Date: 2/12/2026 16:55:43 ******/
 SET ANSI_NULLS ON
 GO
- 
 SET QUOTED_IDENTIFIER ON
 GO
- 
- 
 -- =============================================
 -- Author:		Elkin Amador
 -- Create date: 2018-10-30
 -- Description:	Mustra la información del archivo cargado de sobres y contratos
 -- =============================================
 -- Requerimiento: 401814
--- Author:		Angelica Lopez
+-- Author:		Valeria Lopez
 -- Description:	Mustra la información del archivo cargado de sobres y contratos por Zonas 
 -- =============================================
- 
-CREATE PROCEDURE [dbo].[usp_SobresSelectTarjetas]
-	--@Archivo VARCHAR(50)
+-- Author:		Carlos Elvir
+-- Description:	Copia de usp_SobresSelectTarjetas para mostrar solo información de procesador
+-- =============================================
+ALTER PROCEDURE [dbo].[usp_SobresSelectTarjetasProcesador]
 	@Zona INT 
 AS
 BEGIN
 	-- SET NOCOUNT ON added to prevent extra result sets from
 	SET NOCOUNT ON;
- 
-	IF @Zona IN (1,2,3)
-	BEGIN
-		SELECT
-				DISTINCT
-				Cast(Left(s.NombreArchivo, 18) As Varchar(18))   as Id
-				,Cast(Left(s.NombreArchivo, 18) As Varchar(18))	 as Archivo			
-		FROM SobresTarjetas s 
-		INNER JOIN EUsuarios AS EU ON EU.NoUsuario = s.NoUsuario
-		INNER JOIN ParametrizacionCredito AS ZC ON ZC.Municipio = EU.CiudadCorrespondencia AND ZC.CodigoDpart = EU.CodigoDeptoCorrespondencia
-		WHERE LTRIM(RTRIM(ZC.CodigoRegion)) = @Zona
-		ORDER BY 1 DESC
-	END 
-	ELSE
-	BEGIN
-	SELECT
-				DISTINCT
-				Cast(Left(s.NombreArchivo, 18) As Varchar(18))   as Id
-				,Cast(Left(s.NombreArchivo, 18) As Varchar(18))	 as Archivo			
-		FROM SobresTarjetas s
-		ORDER BY 1 DESC
-	END 
+
+	SELECT DISTINCT
+		CAST(LEFT(s.NombreArchivo, 18) AS VARCHAR(18)) AS Id,
+		CAST(LEFT(s.NombreArchivo, 18) AS VARCHAR(18)) AS Archivo
+	FROM SobresTarjetasNP S
+	LEFT JOIN BandejaVASA.db_wcffs.Reportes AS R 
+		ON S.NumeroTarjeta=R.RfNoTarjeta
+		AND @Zona <> 0
+	LEFT JOIN BPTarjetas.dbo.ParametrizacionCredito AS ZC 
+		ON ZC.Municipio = R.RfCiudad 
+		AND ZC.CodigoDpart = R.RfCod_Depto
+	WHERE 
+		(@Zona = 0)
+		OR (
+			@Zona IN (1, 2, 3) 
+			AND ZC.CodigoRegion = @Zona)
+	ORDER BY Id DESC;
+		
 END
- 
-GO
