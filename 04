@@ -1,17 +1,324 @@
-Subject: RE: Emboce de tarjetas- Certificación reposición de PIN -Datos Criptográficos-Procesador regional de TDC-3er vuelco
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Web;
+using System.Web.UI;
+using System.Web.UI.WebControls;
+using BPTarjetas.wsTCGenerales;
+using System.Data;
+using System.Drawing;
+using BPTarjetas.wcfFileServiceClient;
+using BPTarjetas.Mantenimientos.Parametrizacion;
+using BPTarjetas.Classes;
 
-Hola, Mirian.
+namespace BPTarjetas.Pines
+{
+    public partial class ImpresionSobresProcesador : System.Web.UI.Page
+    {
 
-Revisamos la data del archivo 701DATACARD_261130190000 y por el momento no es posible cargarla para la certificación de impresión de sobres.
+        TCGenerales tcGenerales;
 
-El motivo es que el código de departamento de San Pedro Sula no coincide entre las dos fuentes:
+        FileServiceClient wcfFile;
+        SQL sql = new SQL(Properties.Settings.Default.cnxBPTarjetas);
 
-- Del lado del procesador, los registros vienen con código de departamento 005.
-- En la parametrización de zonas (mantenimiento), San Pedro Sula está registrado con código de departamento 006 (Cortés, Zona 1).
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            if (!IsPostBack)
+            {
+                Session["CheckedAll"] = false;
+                if (Session["Usuario"] != null)
+                    this.sql.RegistrarAuditoria(Session["Usuario"].ToString(), "", "Ingresó a la opción de Impresión de Sobres Procesador");
+                if (Session["ValidaZona"] != null && Session["ValidaZona"].ToString() != "")
+                {
+                    int validazona;
+                    if (int.TryParse(Session["validazona"].ToString(), out validazona))
+                    {
+                        if (validazona == 1 || validazona == 2 || validazona == 3)
+                        {
+                            btnzona.Enabled = false;
+                            int vZona = Convert.ToInt32(Session["ValidaZona"].ToString());
+                            btnzona.SelectedItem = btnzona.Items.FindByValue(Session["ValidaZona"].ToString());
+                            Session["Zona"] = vZona;
+                            ASPxComboBoxArchivos.DataBind();
+                        }
+                        if (validazona == 0)
+                        {                            
+                            btnzona.Enabled = true;
+                        }
+                    }                    
+                }
+                else
+                {
+                    CustomError("El usuario no tiene Zona asignada", Color.Red);
+                }                
+            }
+            tcGenerales = new TCGenerales();
+            wcfFile = new wcfFileServiceClient.FileServiceClient();
 
-Como no coinciden, el proceso no logra asignar la zona a esos registros y no los toma en cuenta.
+        }
 
-¿Nos podrías apoyar revisando la parametrización de zonas y confirmando cuál es el código correcto? Con eso hacemos el ajuste y procedemos con la carga.
+        
+        private DataTable TarjetasArchivo()
+        {
+            
+            DataView dvTarjetas = (DataView)SqlDataSourceTarjetas.Select(DataSourceSelectArguments.Empty);
+            DataTable dtTarjetas = dvTarjetas.ToTable();
 
-Saludos,
-Pamela
+            return dtTarjetas;
+        }
+
+        private void SelectPines()
+        {
+            DataTable dtPines = this.sql.SelectTarjetasSobresProcesador(this.ASPxComboBoxArchivos.Text, Session["Zona"].ToString());
+            this.sql.RegistrarAuditoria(Session["Usuario"].ToString(), "", "Total de tarjetas: " + dtPines.Rows.Count.ToString() + " obtenidos en el archivo "+ ASPxComboBoxArchivos.Text+" de Procesador");
+            Session["dtSobres"] = dtPines;
+        }
+
+        private int PinesSinImprimirDB()
+        {
+            if (Session["dtSobres"] != null)
+            {
+                DataTable dtPines = Session["dtSobres"] as DataTable;
+
+                DataRow[] rows = dtPines.Select("Impreso = 0");
+
+                if (rows == null)
+                    return 0;
+
+                return rows.Length;
+            }
+            else
+            {
+                return 0;
+            }
+        }
+
+        private void BindGrid()
+        {
+            if (Session["dtSobres"] != null)
+            {
+                this.ASPxGridViewSobres.DataSource = Session["dtSobres"] as DataTable;
+                this.ASPxGridViewSobres.DataBind();
+
+            }
+        }
+
+        private void CustomError(string msg, Color color)
+        {
+            this.ASPxLabelError.Text = msg;
+            this.ASPxLabelError.ForeColor = color;
+            this.ASPxLabelError.Visible = true;
+        }
+
+              
+
+        private string GetPin(string Equivalente)
+        {
+            string Pin = string.Empty;
+
+            string Tarjeta = tcGenerales.Tarjeta_Equivalente(Convert.ToInt64(Equivalente));
+
+            PrintPIN printPin = wcfFile.GetPIN(Tarjeta);
+
+            if (printPin == null)
+                return null;
+
+            Pin = printPin.PIN.Trim();
+
+
+            return Pin;
+        }
+
+       
+
+        protected void ASPxGridViewPines_SelectionChanged(object sender, EventArgs e)
+        {
+            if (this.Session["pinList"] != null)
+            {
+                if (ASPxGridViewSobres.Selection.Count > 0)
+                    this.ASPxButtonImprimirSobres.Visible = true;
+                else
+                    this.ASPxButtonImprimirSobres.Visible = false;
+            }
+        }
+
+        protected void ASPxCheckBoxTodos_CheckedChanged(object sender, EventArgs e)
+        {
+            bool status = ((DevExpress.Web.ASPxEditors.ASPxCheckBox)sender).Checked;
+
+            Session["CheckedAll"] = status;
+            if (status)
+                this.ASPxGridViewSobres.Selection.SelectAll();
+            else
+                this.ASPxGridViewSobres.Selection.UnselectAll();
+        }
+
+        protected void ASPxCheckBoxTodos_Init(object sender, EventArgs e)
+        {
+            DevExpress.Web.ASPxEditors.ASPxCheckBox chk = sender as DevExpress.Web.ASPxEditors.ASPxCheckBox;
+
+            DevExpress.Web.ASPxGridView.ASPxGridView grid = (chk.NamingContainer as DevExpress.Web.ASPxGridView.GridViewHeaderTemplateContainer).Grid;
+
+            if (grid.VisibleRowCount == 0)
+                chk.Visible = false;
+            else
+                chk.Visible = true;
+
+            chk.Checked = Convert.ToBoolean(Session["CheckedAll"]);
+        }
+
+        protected void ASPxButtonXLS_Click(object sender, EventArgs e)
+        {
+            this.ASPxGridViewExporter1.WriteXlsToResponse(String.Format("{0}_{1}", this.Page.ToString().Substring(4, this.Page.ToString().Substring(4).Length - 5), DateTime.Now.ToString("yyyyMMdd")));
+        }
+
+        protected void ASPxGridViewSobres_CommandButtonInitialize(object sender, DevExpress.Web.ASPxGridView.ASPxGridViewCommandButtonEventArgs e)
+        {
+            if (e.ButtonType == DevExpress.Web.ASPxGridView.ColumnCommandButtonType.SelectCheckbox)
+            {
+                object rowValue = ((DevExpress.Web.ASPxGridView.ASPxGridView)sender).GetRowValues(e.VisibleIndex, "Impreso");
+                object id = ((DevExpress.Web.ASPxGridView.ASPxGridView)sender).GetRowValues(e.VisibleIndex, "Id");
+
+                if (Convert.ToBoolean(rowValue))
+                {
+                    e.Visible = false;
+                    this.ASPxGridViewSobres.Selection.UnselectRowByKey(id);
+                }
+            }
+        }
+
+        protected void ASPxButtonCargasSobres_Click(object sender, EventArgs e)
+        {
+            this.ASPxLabelError.Visible = false;
+            this.Session["pinList"] = null;
+            this.ASPxButtonImprimirSobres.Visible = true;
+            this.ASPxGridViewSobres.Enabled = false;
+
+            try
+            {
+                if (btnzona.Text == "")
+                {
+                    this.CustomError("Seleccione una zona", Color.Red);
+                    return;
+                }
+
+                if (ASPxComboBoxArchivos.Text == "")
+                {
+                    this.CustomError("Seleccione un archivo", Color.Red);
+                    return;
+                }
+
+                this.sql.RegistrarAuditoria(Session["Usuario"].ToString(), "", "Consultando los sobres a imprimir Procesador");
+                this.SelectPines();
+                this.BindGrid();
+
+                //Obtenemos el detalle de las tarjeta que están pendientes por imprimir el PIN
+                DataTable dtTarjetas = this.TarjetasArchivo();
+                if (dtTarjetas != null)
+                {
+                    this.sql.RegistrarAuditoria(Session["Usuario"].ToString(), "", "Tarjetas de procesador en el archivo sin equivalencias");
+                    foreach (DataRow row in dtTarjetas.Rows)
+                    {
+                        this.sql.InsertarTarjeta(row["RfNoTarjeta"].ToString(), row["RfNoTarjetaTruncado"].ToString().Left(6), row["RfNoTarjetaTruncado"].ToString().Left(16).Right(4), this.ASPxComboBoxArchivos.Text, row["RfNombre"].ToString());
+                    }
+                    this.SelectPines();
+                    this.BindGrid();
+                    this.ASPxGridViewSobres.Enabled = true;
+                }
+                else
+                {
+                    if (this.PinesSinImprimirDB() > 0)
+                        this.CustomError("Hay pines sin imprimir en la base de datos pero estos ya no estan disponibles", Color.Red);
+                    else
+                        this.CustomError("No hay pines pendientes por imprimir en servidor de procesamiento", Color.Red);
+
+                    this.ASPxGridViewSobres.Enabled = false;
+                    this.ASPxButtonImprimirSobres.Visible = false;
+                }
+
+            }
+            catch (Exception ex)
+            {
+                this.CustomError(ex.Message, Color.Red);
+                this.ASPxGridViewSobres.Enabled = false;
+                this.ASPxButtonImprimirSobres.Visible = false;
+            }
+        }
+
+        protected void ASPxButtonImprimirSobres_Click(object sender, EventArgs e)
+        {
+            this.ASPxLabelError.Visible = false;
+
+            try
+            {
+                if (this.tcGenerales.PinesSinImprimir(Session["Usuario"].ToString()))
+                {
+                    this.CustomError("Hay una impresión en proceso, asegurese de iniciar la consola.", Color.Red);
+                    return;
+                }
+
+                if (this.ASPxGridViewSobres.Selection.Count > 0)
+                {
+                    List<PinFile> pinList = new List<PinFile>();
+
+                    DataTable dtPines = ((DataTable)Session["dtSobres"]);
+                    List<object> fieldValues = this.ASPxGridViewSobres.GetSelectedFieldValues("Id");
+                    foreach (DataRow row in dtPines.Rows)
+                    {
+                        foreach (int item in fieldValues)
+                        {
+                            if (row["Id"].ToString() == item.ToString())
+                            {
+                                PinFile pin = new PinFile();
+                                pin.Tarjeta = row["NumeroTarjetaMascara"].ToString();
+                                pin.Nombre = row["Nombre"].ToString();
+
+                                pin.Direccion1 = row["NoDocumento"].ToString();
+                                pin.Direccion2 = string.Empty;
+                                pin.Pin= string.Empty;
+                                pin.Direccion3= string.Empty;
+
+                                pinList.Add(pin);
+                                this.sql.MarcaImpresoProcesador(Convert.ToInt32(row["Id"]), Session["Usuario"].ToString(), Convert.ToBoolean(row["Pin"]));
+                            }
+                        }
+                    }
+
+                    this.tcGenerales.CargarPinesImprimir(Session["Usuario"].ToString(), pinList.ToArray());
+
+                    //Deseleccionamos los registros marcados en el grid.
+                    this.ASPxGridViewSobres.Selection.UnselectAll();
+                    this.SelectPines();
+                    this.BindGrid();
+
+                }
+                else
+                {
+                    this.CustomError("Debe seleccionar los sobres a imprimir", Color.Red);
+                }
+            }
+            catch (Exception ex)
+            {
+                this.CustomError("Error general: " + ex.Message, Color.Red);
+            }
+        }
+        protected void panelzona_Callback(object sender, DevExpress.Web.ASPxClasses.CallbackEventArgsBase e)
+        {
+            if (e.Parameter == "ZonaC")
+            {
+                int idzona = Convert.ToInt32(btnzona.SelectedItem.Value);
+                Session["Zona"] = idzona.ToString();
+
+                ASPxGridViewSobres.DataSource = null;
+                ASPxGridViewSobres.DataBind();
+                ASPxComboBoxArchivos.Value = null;
+                ASPxComboBoxArchivos.DataBind();
+            }
+        }
+    }
+}
+
+
+
+
+No tengo ni la menor idea de como se llena ese combobox, me ayudas por facvot 
