@@ -1,44 +1,15 @@
-USE [BPTarjetas]
-GO
-/****** Object:  StoredProcedure [dbo].[usp_SobresSelectTarjetasProcesador]    Script Date: 2/12/2026 16:55:43 ******/
-SET ANSI_NULLS ON
-GO
-SET QUOTED_IDENTIFIER ON
-GO
--- =============================================
--- Author:		Elkin Amador
--- Create date: 2018-10-30
--- Description:	Mustra la información del archivo cargado de sobres y contratos
--- =============================================
--- Requerimiento: 401814
--- Author:		Valeria Lopez
--- Description:	Mustra la información del archivo cargado de sobres y contratos por Zonas 
--- =============================================
--- Author:		Carlos Elvir
--- Description:	Copia de usp_SobresSelectTarjetas para mostrar solo información de procesador
--- =============================================
-ALTER PROCEDURE [dbo].[usp_SobresSelectTarjetasProcesador]
-	@Zona INT 
-AS
-BEGIN
-	-- SET NOCOUNT ON added to prevent extra result sets from
-	SET NOCOUNT ON;
+-- 1. ¿Existe el archivo en la tabla que alimenta el combo?
+SELECT NombreArchivo, COUNT(*) AS Tarjetas
+FROM dbo.SobresTarjetasNP
+WHERE NombreArchivo LIKE '701DATACARD_261130%'
+GROUP BY NombreArchivo;
 
-	SELECT DISTINCT
-		CAST(LEFT(s.NombreArchivo, 18) AS VARCHAR(18)) AS Id,
-		CAST(LEFT(s.NombreArchivo, 18) AS VARCHAR(18)) AS Archivo
-	FROM SobresTarjetasNP S
-	LEFT JOIN BandejaVASA.db_wcffs.Reportes AS R 
-		ON S.NumeroTarjeta=R.RfNoTarjeta
-		AND @Zona <> 0
-	LEFT JOIN BPTarjetas.dbo.ParametrizacionCredito AS ZC 
-		ON ZC.Municipio = R.RfCiudad 
-		AND ZC.CodigoDpart = R.RfCod_Depto
-	WHERE 
-		(@Zona = 0)
-		OR (
-			@Zona IN (1, 2, 3) 
-			AND ZC.CodigoRegion = @Zona)
-	ORDER BY Id DESC;
-		
-END
+-- 2. ¿Hace match con Reportes y con la parametrización?
+SELECT S.NombreArchivo, S.NumeroTarjeta,
+       R.RfNoTarjeta, R.RfCiudad, R.RfCod_Depto,
+       ZC.CodigoDpart, ZC.CodigoRegion
+FROM dbo.SobresTarjetasNP S
+LEFT JOIN BandejaVASA.db_wcffs.Reportes R ON S.NumeroTarjeta = R.RfNoTarjeta
+LEFT JOIN dbo.ParametrizacionCredito ZC
+       ON ZC.Municipio = R.RfCiudad AND ZC.CodigoDpart = R.RfCod_Depto
+WHERE S.NombreArchivo LIKE '701DATACARD_261130%';
