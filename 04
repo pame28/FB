@@ -1,22 +1,17 @@
-Mira este query
+Subject: RE: Emboce de tarjetas- Certificación reposición de PIN -Datos Criptográficos-Procesador regional de TDC-3er vuelco
 
-SELECT DISTINCT 
-			PIN.RfSC AS Archivo
-		FROM [db_wcffs].Reportes PIN WITH(NOLOCK)
-		INNER JOIN ETarjetas T WITH(NOLOCK) 
-			ON T.BinTarjeta = PIN.RfBIN
-		INNER JOIN EUsuarios U WITH(NOLOCK) 
-			ON U.NoUsuario = T.NoUsuario
-		LEFT JOIN [BPTarjetas].[dbo].[ParametrizacionCredito] ZC WITH(NOLOCK) 
-			ON ZC.Municipio = PIN.RfCiudad 
-			AND ZC.CodigoDpart = PIN.RfCod_Depto
-		WHERE 
-			PIN.RfFechaRegistro > DATEADD(MONTH, -4, GETDATE())
-			AND ( (@Zona = 0) OR ( @Zona IN (1, 2, 3) AND ZC.CodigoRegion = @Zona)
-			);
+Hola, Mirian.
 
+Revisamos la data del archivo 701DATACARD_261130190000 y por el momento no es posible cargarla para la certificación de impresión de sobres.
 
+El motivo es que el código de departamento de San Pedro Sula no coincide entre las dos fuentes:
 
-verdad que la razon por la que no sale este archivo 701DATACARD_261130190000
+- Del lado del procesador, los registros vienen con código de departamento 005.
+- En la parametrización de zonas (mantenimiento), San Pedro Sula está registrado con código de departamento 006 (Cortés, Zona 1).
 
-es por el departamento
+Como no coinciden, el proceso no logra asignar la zona a esos registros y no los toma en cuenta.
+
+¿Nos podrías apoyar revisando la parametrización de zonas y confirmando cuál es el código correcto? Con eso hacemos el ajuste y procedemos con la carga.
+
+Saludos,
+Pamela
