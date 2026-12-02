@@ -1,6 +1,22 @@
-USE BandejaATH;
-GO
-CREATE NONCLUSTERED INDEX idx_HashTarjetas_Procesador
-ON dbo.EquivalenciasTarjetas_Procesador (NumeroTarjetaHash)
-INCLUDE (Equivalencia, Tipo);
-GO
+Mira este query
+
+SELECT DISTINCT 
+			PIN.RfSC AS Archivo
+		FROM [db_wcffs].Reportes PIN WITH(NOLOCK)
+		INNER JOIN ETarjetas T WITH(NOLOCK) 
+			ON T.BinTarjeta = PIN.RfBIN
+		INNER JOIN EUsuarios U WITH(NOLOCK) 
+			ON U.NoUsuario = T.NoUsuario
+		LEFT JOIN [BPTarjetas].[dbo].[ParametrizacionCredito] ZC WITH(NOLOCK) 
+			ON ZC.Municipio = PIN.RfCiudad 
+			AND ZC.CodigoDpart = PIN.RfCod_Depto
+		WHERE 
+			PIN.RfFechaRegistro > DATEADD(MONTH, -4, GETDATE())
+			AND ( (@Zona = 0) OR ( @Zona IN (1, 2, 3) AND ZC.CodigoRegion = @Zona)
+			);
+
+
+
+verdad que la razon por la que no sale este archivo 701DATACARD_261130190000
+
+es por el departamento
