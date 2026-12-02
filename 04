@@ -1,4 +1,4 @@
 SELECT COUNT(*) AS Total,
        SUM(CASE WHEN R.RfNoTarjeta IS NOT NULL THEN 1 ELSE 0 END) AS ConMatch
-FROM dbo.SobresTarjetasNP S
-LEFT JOIN BandejaVASA.db_wcffs.Reportes R ON S.NumeroTarjeta = R.RfNoTarjeta;
+FROM BPTarjetas_PRD.dbo.SobresTarjetasNP S
+LEFT JOIN BandejaVASA_PRD.db_wcffs.Reportes R ON S.NumeroTarjeta = R.RfNoTarjeta;
