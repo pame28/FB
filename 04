@@ -1,4 +1,12 @@
-SELECT COUNT(*) AS Total,
-       SUM(CASE WHEN R.RfNoTarjeta IS NOT NULL THEN 1 ELSE 0 END) AS ConMatch
-FROM BPTarjetas_PRD.dbo.SobresTarjetasNP S
-LEFT JOIN BandejaVASA_PRD.db_wcffs.Reportes R ON S.NumeroTarjeta = R.RfNoTarjeta;
+Ayudame a crear un excel para tener control de los cambios que estamos haciendo en Pruebas (Ambiente QA) que se deben trasladar al ambiente de Producción:
+
+Ponle columnas que nos ayuden a tenerlos bien mapeados y que, en ausencia de alguno de nosotros cualquier pueda tener la info necesaria para solicitar el traslado en Producción
+
+
+
+Tengo mapeado los siguientes proyectos:
+FechaGeneracion posición diaria
+reingenieria dtsx ( Traslados solicitados en PU  https://bancoindustrial.atlassian.net/browse/BH-69149?focusedCommentId=1237859, https://bancoindustrial.atlassian.net/browse/BH-69149?focusedCommentId=1246610 )
+cobranzas campos null (Traslado solicitado en PU (todo, no solo lo marcado en amarillo) https://bancoindustrial.atlassian.net/browse/BH-75695?focusedCommentId=1259517)
+impresión sobres
+Saldos - Información Tarjeta Jurídica: (Traslado solicitado en PU  https://bancoindustrial.atlassian.net/browse/BH-104604?focusedCommentId=1268950)
