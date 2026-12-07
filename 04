@@ -1,12 +1,95 @@
-Ayudame a crear un excel para tener control de los cambios que estamos haciendo en Pruebas (Ambiente QA) que se deben trasladar al ambiente de Producción:
-
-Ponle columnas que nos ayuden a tenerlos bien mapeados y que, en ausencia de alguno de nosotros cualquier pueda tener la info necesaria para solicitar el traslado en Producción
+Necesito realizar la inserción de estos datos:
 
 
 
-Tengo mapeado los siguientes proyectos:
-FechaGeneracion posición diaria
-reingenieria dtsx ( Traslados solicitados en PU  https://bancoindustrial.atlassian.net/browse/BH-69149?focusedCommentId=1237859, https://bancoindustrial.atlassian.net/browse/BH-69149?focusedCommentId=1246610 )
-cobranzas campos null (Traslado solicitado en PU (todo, no solo lo marcado en amarillo) https://bancoindustrial.atlassian.net/browse/BH-75695?focusedCommentId=1259517)
-impresión sobres
-Saldos - Información Tarjeta Jurídica: (Traslado solicitado en PU  https://bancoindustrial.atlassian.net/browse/BH-104604?focusedCommentId=1268950)
+(Te lo adjunté )
+
+
+
+
+Esta es la tabla:
+
+
+USE [BandejaVASA_PRD]
+GO
+
+/****** Object:  Table [dbo].[BandejaContratos]    Script Date: 7/12/2026 11:59:57 ******/
+SET ANSI_NULLS ON
+GO
+
+SET QUOTED_IDENTIFIER ON
+GO
+
+CREATE TABLE [dbo].[BandejaContratos](
+	[Id] [int] IDENTITY(1,1) NOT NULL,
+	[Origen] [varchar](100) NULL,
+	[NumeroCuenta] [varchar](100) NULL,
+	[NumeroTarjeta] [varchar](100) NULL,
+	[Bin] [varchar](100) NULL,
+	[CodigoProducto] [varchar](100) NULL,
+	[DescEmisor] [varchar](100) NULL,
+	[NombreCliente] [varchar](100) NULL,
+	[SegundoNombre] [varchar](100) NULL,
+	[Apellido1] [varchar](100) NULL,
+	[Apellido2] [varchar](100) NULL,
+	[NombreEmbozado] [varchar](100) NULL,
+	[Identidad] [varchar](100) NULL,
+	[TipoTarjeta] [varchar](100) NULL,
+	[NombreEmpresa] [varchar](100) NULL,
+	[CedulaJuridica] [varchar](100) NULL,
+	[DireccionEstadoCuenta1] [varchar](100) NULL,
+	[DireccionEstadoCuenta2] [varchar](100) NULL,
+	[DireccionEstadoCuenta3] [varchar](100) NULL,
+	[Ciudad] [varchar](100) NULL,
+	[ApartadoPostal] [varchar](100) NULL,
+	[LocalidadRetiro] [varchar](100) NULL,
+	[Telefono1] [varchar](100) NULL,
+	[Telefono2] [varchar](100) NULL,
+	[Telefono3] [varchar](100) NULL,
+	[CicloCorte] [varchar](100) NULL,
+	[LimiteCreditoML] [varchar](100) NULL,
+	[LimiteCreditoME] [varchar](100) NULL,
+	[PlazoFinanciamiento] [varchar](100) NULL,
+	[TasaCambio] [varchar](100) NULL,
+	[NombreFiador1] [varchar](100) NULL,
+	[Apellido1Fiador1] [varchar](100) NULL,
+	[Apellido2Fiador1] [varchar](100) NULL,
+	[NumCedulaFiador1] [varchar](100) NULL,
+	[DireccionFiador1] [varchar](100) NULL,
+	[NombreFiador2] [varchar](100) NULL,
+	[Apellido1Fiador2] [varchar](100) NULL,
+	[Apellido2Fiador2] [varchar](100) NULL,
+	[NumCedulaFiador2] [varchar](100) NULL,
+	[DireccionFiador2] [varchar](100) NULL,
+	[NombreFiador3] [varchar](100) NULL,
+	[Apellido1Fiador3] [varchar](100) NULL,
+	[Apellido2Fiador3] [varchar](100) NULL,
+	[NumCedulaFiador3] [varchar](100) NULL,
+	[DireccionFiador3] [varchar](100) NULL,
+	[DescripcionSeguro1] [varchar](100) NULL,
+	[MontoSeguro1] [varchar](100) NULL,
+	[DescripcionSeguro2] [varchar](100) NULL,
+	[MontoSeguro2] [varchar](100) NULL,
+	[ImprimirContrato] [varchar](100) NULL,
+	[ImprimirSobre] [varchar](100) NULL,
+	[OrigenEmbozado] [varchar](100) NULL,
+	[TipoPersoneria] [varchar](100) NULL,
+	[TipoCliente] [varchar](100) NULL,
+	[S2gNit] [varchar](100) NULL,
+	[TarjetaImprimir] [varchar](100) NULL,
+	[TarjetaTruncada] [varchar](100) NULL,
+	[Correo] [varchar](100) NULL,
+	[FechaFinVigencia] [varchar](100) NULL,
+	[NoProceso] [varchar](100) NULL,
+	[NombreArchivo] [varchar](100) NULL,
+	[CodigoDistribucion] [varchar](100) NULL,
+	[NombreArchivoCompleto] [varchar](100) NULL,
+PRIMARY KEY CLUSTERED 
+(
+	[Id] ASC
+)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
+) ON [PRIMARY]
+GO
+
+
+Ayudame con el insert
