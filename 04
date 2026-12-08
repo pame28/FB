@@ -1,84 +1,412 @@
-No se si recuerdas un desarrollo que hicimos para Estados de Cuenta JSON
-
-El problema que tengo es que, en el archivo json que se genera para enviar los Estados de CUenta de la TC
-No se están oncliyendo los financiamientos :c como que si no hibiesen :c 
-
-
-
 USE [EstadosCuentaJSONProcesador]
 GO
-/****** Object:  StoredProcedure [dbo].[usp_LlenarBandejaEstadoCuenta]    Script Date: 8/12/2026 15:46:22 ******/
+/****** Object:  StoredProcedure [dbo].[usp_EstadoCuentaJsonMasivo]    Script Date: 8/12/2026 15:49:34 ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
 
+ 
 
-ALTER PROCEDURE [dbo].[usp_LlenarBandejaEstadoCuenta]
-
+ALTER PROCEDURE [dbo].[usp_EstadoCuentaJsonMasivo]
+    @WorkerId INT
 AS
-BEGIN
-    SET NOCOUNT ON;
+BEGIN TRY
+    SET NOCOUNT ON;
 
+ 
 
-        TRUNCATE TABLE dbo.BandejaEstadoCuenta;
-        DECLARE @Cantidad INT;
-        DECLARE @FechaCorte DATE;
+    -- ══════════════════════════════════════════════════════════════════
+    -- VARIABLES
+    -- ══════════════════════════════════════════════════════════════════
+    DECLARE @FechaCorte DATE;
+    DECLARE @BatchSize  INT;
+    DECLARE @NumeroLote INT;
 
-        SELECT @Cantidad = COUNT(*) 
-        FROM dbo.BandejaEstadoCuenta;
+ 
 
-        SELECT @FechaCorte = Fecha_Corte
-		FROM dbo.BandejaEncabezado;
-     
+    CREATE TABLE #Lote (
+        No_Tarjeta VARCHAR(16) PRIMARY KEY
+    );
 
-        IF (@Cantidad < 1)
-        BEGIN
-            INSERT INTO dbo.BandejaEstadoCuenta
-            (
-               [Fecha_Corte]
-      ,[No_Tarjeta]
-      ,[No_Cuenta]
-      ,[No_Cuenta_VASA]
-      ,[Nombre]
-      ,[Correo]
-      ,[Origen]
-      ,[Estado]
-            )
-            SELECT
-                h.Fecha_Corte,
-                TRIM(h.No_Tarjeta),
-                TRIM(h.No_Cuenta),
-				TRIM(h.NoCuentaClaro) AS No_Cuenta_VASA,
-				TRIM(h.Nombre_TH_Tit) AS Nombre,
-                TRIM(h.Correo),
-				TRIM(h.Origen),
-                0
-            FROM dbo.BandejaEncabezado h
-            WHERE
-                h.Fecha_Corte = @FechaCorte
-				AND h.origen IN (SELECT Origen FROM dbo.ParametrosOrigenes WHERE Estado = 1)
-                AND h.Correo <> ''
-                AND h.Correo NOT IN
-                (
-                    SELECT Correo
-                    FROM dbo.CorreosNoValidos
-                    WHERE Estado = 1
-                )
-                AND
-                (
-                    EXISTS
-                    (
-                        SELECT 1
-                        FROM dbo.BandejaDetalle d
-                        WHERE d.EC_DetalleNo_Cuenta = h.No_Cuenta
-                        AND d.Fecha_Corte = h.Fecha_Corte
-                    )
-                    OR h.Pago_Contado_MN <> 0
-                    OR h.Pago_Contado_ME <> 0
-                );
-        END
-	END
+ 
+
+    -- ── Parámetros de corte y lote ────────────────────────────────────
+    SELECT TOP 1 @FechaCorte = FechaCorte
+    FROM dbo.ParametrosCorte
+    WHERE Estado = 1
+    ORDER BY FechaCorte DESC;
+
+ 
+
+    SELECT TOP 1 @BatchSize = RegistrosPorLote
+    FROM dbo.ParametrosGeneracionEC;
+
+ 
+
+    -- ══════════════════════════════════════════════════════════════════
+    -- RESERVAR LOTE DE FORMA ATÓMICA
+    -- UPDATE + OUTPUT elimina la ventana de carrera entre SELECT y UPDATE
+    -- ══════════════════════════════════════════════════════════════════
+    UPDATE TOP (@BatchSize) be
+    SET    Estado   = 2,
+           WorkerId = @WorkerId
+    OUTPUT inserted.No_Tarjeta INTO #Lote(No_Tarjeta)
+    FROM dbo.BandejaEstadoCuenta be WITH (ROWLOCK, READPAST)
+    WHERE Estado = 0
+      AND (WorkerId IS NULL OR WorkerId = @WorkerId);
+
+ 
+
+    -- Sin registros → retornar señal de fin al worker
+    IF NOT EXISTS (SELECT 1 FROM #Lote)
+    BEGIN
+        SELECT 0 AS Resultado;
+        RETURN;
+    END
+
+ 
+
+    -- ══════════════════════════════════════════════════════════════════
+    -- NÚMERO DE LOTE ATÓMICO
+    -- ══════════════════════════════════════════════════════════════════
+    UPDATE dbo.ControlLotes
+    SET    @NumeroLote = NumeroLote = NumeroLote + 1
+    WHERE  FechaCorte = @FechaCorte;
+
+ 
+
+    IF @NumeroLote IS NULL
+    BEGIN
+        INSERT INTO dbo.ControlLotes (FechaCorte, NumeroLote)
+        VALUES (@FechaCorte, 1);
+
+ 
+
+        SET @NumeroLote = 1;
+    END
+
+ 
+
+    -- ══════════════════════════════════════════════════════════════════
+    -- RESULT SET 1 — ENCABEZADOS
+    -- ══════════════════════════════════════════════════════════════════
+    SELECT
+        hc.No_Tarjeta,
+        hc.No_Cuenta,
+
+ 
+
+        LTRIM(RTRIM(ISNULL(hc.Origen,         ''))) AS Origen,
+        LTRIM(RTRIM(ISNULL(hc.Emisor,         ''))) AS Emisor,
+        LTRIM(RTRIM(ISNULL(hc.Nombre_TH_Tit,  ''))) AS Nombre_TH_Tit,
+        LTRIM(RTRIM(ISNULL(hc.Emisor_Madre,   ''))) AS Emisor_Madre,
+        LTRIM(RTRIM(ISNULL(hc.Cuenta_Madre,   ''))) AS Cuenta_Madre,
+        LTRIM(RTRIM(ISNULL(hc.Nombre_Empresa, ''))) AS Nombre_Empresa,
+        LTRIM(RTRIM(ISNULL(hc.Tipo_Tarjeta,   ''))) AS Tipo_Tarjeta,
+
+ 
+
+        hc.Fecha_Pago,
+        hc.Fecha_Corte,
+
+ 
+
+        ISNULL(hc.Pago_Contado_MN,   0) AS Pago_Contado_MN,
+        ISNULL(hc.Pago_Minimo_MN,    0) AS Pago_Minimo_MN,
+        ISNULL(hc.Saldo_Vencido_MN,  0) AS Saldo_Vencido_MN,
+        ISNULL(hc.Saldo_Anterior_MN, 0) AS Saldo_Anterior_MN,
+        ISNULL(hc.Saldo_Final_MN,    0) AS Saldo_Final_MN,
+        ISNULL(hc.Compras_Deb_MN,    0) AS Compras_Deb_MN,
+        ISNULL(hc.Pagos_Cred_MN,     0) AS Pagos_Cred_MN,
+        ISNULL(hc.Sobregiro_MN,      0) AS Sobregiro_MN,
+        ISNULL(hc.Cuota_Mes_MN,      0) AS Cuota_Mes_MN,
+
+ 
+
+        ISNULL(hc.Pago_Contado_ME,   0) AS Pago_Contado_ME,
+        ISNULL(hc.Pago_Minimo_ME,    0) AS Pago_Minimo_ME,
+        ISNULL(hc.Saldo_Vencido_ME,  0) AS Saldo_Vencido_ME,
+        ISNULL(hc.Saldo_Anterior_ME, 0) AS Saldo_Anterior_ME,
+        ISNULL(hc.Saldo_Final_ME,    0) AS Saldo_Final_ME,
+        ISNULL(hc.Compras_Deb_ME,    0) AS Compras_Deb_ME,
+        ISNULL(hc.Pagos_Cred_ME,     0) AS Pagos_Cred_ME,
+        ISNULL(hc.Sobregiro_ME,      0) AS Sobregiro_ME,
+        ISNULL(hc.Cuota_Mes_ME,      0) AS Cuota_Mes_ME,
+
+ 
+
+        ISNULL(hc.Compras_Deb_MN - hc.Interes_Corriente_MN + hc.Saldo_Anterior_MN - hc.Pagos_Cred_MN, 0) AS Saldo_Consumo_MN,
+        ISNULL(hc.Compras_Deb_ME - hc.Interes_Corriente_ME + hc.Saldo_Anterior_ME - hc.Pagos_Cred_ME, 0) AS Saldo_Consumo_ME,
+
+ 
+
+        LTRIM(RTRIM(ISNULL(hc.Moneda_Lim_Cre, ''))) AS Moneda_Lim_Cre,
+        ISNULL(hc.Limite_Credito,      0) AS Limite_Credito,
+        ISNULL(hc.Disponible_Cta_MN,   0) AS Disponible_Cta_MN,
+        ISNULL(hc.Disponible_Cta_ME,   0) AS Disponible_Cta_ME,
+        ISNULL(hc.Disponible_Ret_MN,   0) AS Disponible_Ret_MN,
+        ISNULL(hc.Disponible_Ret_ME,   0) AS Disponible_Ret_ME,
+
+ 
+
+        ISNULL(hc.PTS_Saldo_Ant,    0) AS PTS_Saldo_Ant,
+        ISNULL(hc.PTS_Ganados,      0) AS PTS_Ganados,
+        ISNULL(hc.PTS_Usuados,      0) AS PTS_Usuados,
+        ISNULL(hc.PTS_Saldo_Actual, 0) AS PTS_Saldo_Actual,
+
+ 
+
+        LTRIM(RTRIM(ISNULL(hc.Moneda_Lim_EF, ''))) AS Moneda_Lim_EF,
+        ISNULL(hc.EF_Limite,        0) AS EF_Limite,
+        ISNULL(hc.EF_Saldo_MN,      0) AS EF_Saldo_MN,
+        ISNULL(hc.EF_Debitos_MN,    0) AS EF_Debitos_MN,
+        ISNULL(hc.EF_Creditos_MN,   0) AS EF_Creditos_MN,
+        ISNULL(hc.EF_Saldo_ME,      0) AS EF_Saldo_ME,
+        ISNULL(hc.EF_Debitos_ME,    0) AS EF_Debitos_ME,
+        ISNULL(hc.EF_Creditos_ME,   0) AS EF_Creditos_ME,
+        ISNULL(hc.EF_Disponible_MN, 0) AS EF_Disponible_MN,
+        ISNULL(hc.EF_Disponible_ME, 0) AS EF_Disponible_ME,
+
+ 
+
+        ISNULL(hc.Tasa_Int_Anual_MN, 0) AS Tasa_Int_Anual_MN,
+        ISNULL(hc.Tasa_Int_Anual_ME, 0) AS Tasa_Int_Anual_ME,
+
+ 
+
+        LTRIM(RTRIM(ISNULL(hc.Direccion_1, ''))) AS Direccion_1,
+        LTRIM(RTRIM(ISNULL(hc.Direccion_2, ''))) AS Direccion_2,
+        LTRIM(RTRIM(ISNULL(hc.Direccion_3, ''))) AS Direccion_3,
+        LTRIM(RTRIM(ISNULL(hc.Apdo_Postal, ''))) AS Apdo_Postal,
+        LTRIM(RTRIM(ISNULL(hc.Cidudad,     ''))) AS Ciudad,
+
+ 
+
+        LTRIM(RTRIM(ISNULL(CONVERT(VARCHAR(MAX), map.Mensaje), ''))) AS Mensaje_1,
+        LTRIM(RTRIM(ISNULL(hc.Mensaje_2, ''))) AS Mensaje_2,
+        LTRIM(RTRIM(ISNULL(hc.Mensaje_3, ''))) AS Mensaje_3,
+        LTRIM(RTRIM(ISNULL(hc.Mensaje_4, ''))) AS Mensaje_4,
+        LTRIM(RTRIM(ISNULL(hc.Mensaje_5, ''))) AS Mensaje_5,
+
+ 
+
+        LTRIM(RTRIM(ISNULL(hc.Tarjeta_Imprimir, ''))) AS Tarjeta_Imprimir,
+
+ 
+
+        ISNULL(hc.Costo_Anual_Tot_MN,  0) AS Costo_Anual_Tot_MN,
+        ISNULL(hc.Costo_Anual_Tot_ME,  0) AS Costo_Anual_Tot_ME,
+
+ 
+
+        ISNULL(hc.Plazo_Canc_Deuda_MN, 0) AS Plazo_Canc_Deuda_MN,
+        ISNULL(hc.Plazo_Canc_Deuda_ME, 0) AS Plazo_Canc_Deuda_ME,
+
+ 
+
+        ISNULL(hc.Interes_Pago_Min_MN, 0) AS Interes_Pago_Min_MN,
+        ISNULL(hc.Interes_Pago_Min_ME, 0) AS Interes_Pago_Min_ME,
+
+ 
+
+        LTRIM(RTRIM(ISNULL(hc.Correo, ''))) AS Correo,
+
+ 
+
+        ISNULL(hc.Limite_CreditoMN,      0) AS Limite_CreditoMN,
+        ISNULL(hc.Interes_Corriente_MN,  0) AS Interes_Corriente_MN,
+        ISNULL(hc.Interes_Corriente_ME,  0) AS Interes_Corriente_ME,
+
+ 
+
+        LTRIM(RTRIM(ISNULL(t.EstadoTarjeta, '0'))) AS EstadoTarjeta,
+
+ 
+
+        @NumeroLote                        AS NumeroLote,
+        ISNULL(hc.NoCuentaClaro, '')       AS NoCuentaVASA
+
+ 
+
+    FROM #Lote l
+    INNER JOIN dbo.BandejaEstadoCuenta be
+        ON be.No_Tarjeta = l.No_Tarjeta
+    INNER JOIN dbo.BandejaEncabezado hc
+        ON hc.No_Tarjeta  = be.No_Tarjeta
+       AND hc.Fecha_Corte = @FechaCorte
+    LEFT JOIN dbo.CuentasArregloPagos ecap
+        ON ecap.NumeroCuenta = hc.NoCuentaClaro
+       AND ecap.FechaCorte   = @FechaCorte
+    LEFT JOIN dbo.MensajeArregloPagos map
+        ON map.idMensaje = ecap.idMensaje
+    LEFT JOIN dbo.Tarjetas t
+        ON t.NumeroTarjeta = be.No_Tarjeta;
+
+ 
+
+    -- ══════════════════════════════════════════════════════════════════
+    -- RESULT SET 2 — DETALLE DE MOVIMIENTOS
+    -- ══════════════════════════════════════════════════════════════════
+    SELECT
+        a.EC_DetalleNo_Cuenta AS No_Cuenta,
+        a.Fecha_Consumo,
+        a.Codigo_Mov,
+        LTRIM(RTRIM(ISNULL(a.Descripcion_Mov, ''))) AS Descripcion_Mov,
+        LTRIM(RTRIM(ISNULL(a.Moneda_Mov,      ''))) AS Moneda_Mov,
+        LTRIM(RTRIM(ISNULL(b.TipoMovimiento,  ''))) AS TipoMovimiento,
+        ISNULL(a.Monto_Mov, 0)                      AS Monto_Mov
+
+ 
+
+    FROM dbo.BandejaDetalle a
+    INNER JOIN dbo.TiposMovimientos b
+        ON b.CodMovimiento = a.Codigo_Mov
+    INNER JOIN dbo.BandejaEncabezado hc
+        ON hc.No_Cuenta   = a.EC_DetalleNo_Cuenta
+       AND hc.Fecha_Corte = @FechaCorte
+    INNER JOIN #Lote l
+        ON l.No_Tarjeta = hc.No_Tarjeta
+    WHERE a.Fecha_Corte = @FechaCorte;
+
+ 
+
+    -- ══════════════════════════════════════════════════════════════════
+    -- RESULT SET 3 — FINANCIAMIENTOS
+    -- ══════════════════════════════════════════════════════════════════
+    SELECT
+        f.NumeroCuenta AS No_Cuenta,
+        CASE
+            WHEN f.EsIntra = 1 THEN 'Intrafinanciamientos'
+            ELSE                    'Extrafinanciamientos'
+        END                               AS Tipo,
+        f.FechaOtorgamiento,
+        ISNULL(f.ImporteTotalPlan,     0) AS ImporteTotalPlan,
+        LTRIM(RTRIM(ISNULL(f.MonedaMovimiento, ''))) AS MonedaMovimiento,
+        ISNULL(f.Importe,              0) AS Importe,
+        ISNULL(f.CantidadCuotasPlan,   0) AS CantidadCuotasPlan,
+        ISNULL(f.NoCuotaLiquidada,     0) AS NoCuotaLiquidada,
+        ISNULL(f.PlanExtraTasa,        0) AS PlanExtraTasa,
+        ISNULL(f.PlanCuotaCapitalPend, 0) AS PlanCuotaCapitalPend
+
+ 
+
+    FROM dbo.BandejaFinanciamientos f
+    INNER JOIN dbo.BandejaEncabezado hc
+        ON hc.No_Cuenta   = f.NumeroCuenta
+       AND hc.Fecha_Corte = @FechaCorte
+    INNER JOIN #Lote l
+        ON l.No_Tarjeta = hc.No_Tarjeta
+    WHERE f.FechaCierre           = @FechaCorte
+      AND f.PlanCuotaCapitalPend  > 0
+      AND (f.EsIntra = 1 OR f.EsExtra = 1);
+
+ 
+
+    -- ══════════════════════════════════════════════════════════════════
+    -- RESULT SET 4 — TARJETAS DEL LOTE
+    -- ══════════════════════════════════════════════════════════════════
+    SELECT No_Tarjeta
+    FROM #Lote;
+
+ 
+
+    -- ══════════════════════════════════════════════════════════════════
+    -- HISTÓRICO — sin duplicados gracias al NOT EXISTS
+    -- ══════════════════════════════════════════════════════════════════
+    INSERT INTO dbo.HistoricoMaestroEstadosCuentaJSON WITH (TABLOCK)
+    (
+        FechaCorte, NoTarjeta, NoCuenta, NoCuentaVASA,
+        Nombre, Correo, Origen, Lote, Procesado, FechaEjecucion
+    )
+    SELECT
+        @FechaCorte,
+        hc.No_Tarjeta,
+        hc.No_Cuenta,
+        ISNULL(hc.NoCuentaClaro, ''),
+        LTRIM(RTRIM(ISNULL(hc.Nombre_TH_Tit, ''))),
+        LTRIM(RTRIM(ISNULL(hc.Correo, ''))),
+        LTRIM(RTRIM(ISNULL(hc.Origen, ''))),
+        @NumeroLote,
+        '1',
+        GETDATE()
+    FROM #Lote l
+    INNER JOIN dbo.BandejaEncabezado hc
+        ON hc.No_Tarjeta  = l.No_Tarjeta
+       AND hc.Fecha_Corte = @FechaCorte
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM dbo.HistoricoMaestroEstadosCuentaJSON h
+        WHERE h.NoTarjeta  = hc.No_Tarjeta
+          AND h.FechaCorte = @FechaCorte
+          AND h.Procesado  = '1'
+    );
+
+ 
+
+    -- ── Marcar lote como procesado ────────────────────────────────────
+    UPDATE be
+    SET Estado = 1
+    FROM dbo.BandejaEstadoCuenta be
+    INNER JOIN #Lote l ON be.No_Tarjeta = l.No_Tarjeta;
+
+ 
+
+END TRY
+
+ 
+
+BEGIN CATCH
+
+ 
+
+    IF EXISTS (SELECT 1 FROM #Lote)
+    BEGIN
+        INSERT INTO dbo.HistoricoMaestroEstadosCuentaJSON
+        (
+            FechaCorte, NoTarjeta, NoCuenta, NoCuentaVASA,
+            Nombre, Correo, Origen, Lote, Procesado, FechaEjecucion
+        )
+        SELECT
+            @FechaCorte,
+            hc.No_Tarjeta,
+            hc.No_Cuenta,
+            ISNULL(hc.NoCuentaClaro, ''),
+            LTRIM(RTRIM(ISNULL(hc.Nombre_TH_Tit, ''))),
+            LTRIM(RTRIM(ISNULL(hc.Correo, ''))),
+            LTRIM(RTRIM(ISNULL(hc.Origen, ''))),
+            @NumeroLote,
+            '2',
+            GETDATE()
+        FROM #Lote l
+        INNER JOIN dbo.BandejaEncabezado hc
+            ON hc.No_Tarjeta  = l.No_Tarjeta
+           AND hc.Fecha_Corte = @FechaCorte
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM dbo.HistoricoMaestroEstadosCuentaJSON h
+            WHERE h.NoTarjeta  = hc.No_Tarjeta
+              AND h.FechaCorte = @FechaCorte
+              AND h.Procesado  = '2'
+        );
+    END
+
+ 
+
+    -- Revertir estado para que otro worker pueda reintentar
+    UPDATE be
+    SET    Estado   = 0,
+           WorkerId = NULL
+    FROM dbo.BandejaEstadoCuenta be
+    INNER JOIN #Lote l ON be.No_Tarjeta = l.No_Tarjeta;
+
+ 
+
+    THROW;
+
+ 
+
+END CATCH
 
 
 
@@ -89,113 +417,347 @@ BEGIN
 
 USE [EstadosCuentaJSONProcesador]
 GO
-/****** Object:  StoredProcedure [dbo].[usp_ProcesarSiguienteEstadoCuenta]    Script Date: 8/12/2026 15:46:48 ******/
+/****** Object:  StoredProcedure [dbo].[usp_EstadoCuentaJson]    Script Date: 8/12/2026 15:50:08 ******/
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
-ALTER   PROCEDURE [dbo].[usp_ProcesarSiguienteEstadoCuenta]
+
+ 
+
+ALTER PROCEDURE [dbo].[usp_EstadoCuentaJson]
+-- Add the parameters for the stored procedure here
+  @NoTarjeta VARCHAR(16)
 AS
 BEGIN
-    SET NOCOUNT ON;
+  -- SET NOCOUNT ON added to prevent extra result sets from
+  -- interfering with SELECT statements.
+  SET NOCOUNT ON;
 
-    DECLARE 
-        @NoTarjeta VARCHAR(16),
-        @NoCuenta VARCHAR(25),
-        @NoCuentaVASA VARCHAR(25),
-        @Nombre VARCHAR(255),
-        @Correo VARCHAR(255),
-        @Origen VARCHAR(4),
-        @FechaCorte DATE,
-        @Json VARCHAR(MAX);
+  DECLARE @No_Cuenta AS VARCHAR(13), @Json VARCHAR(MAX), @JsonFinanciamientos VARCHAR(MAX), @JsonDetalle VARCHAR(MAX)
 
-    BEGIN TRY
+   DECLARE @FechaCorte DATE;
+   SELECT TOP 1 
+        @FechaCorte = FechaCorte
+    FROM dbo.ParametrosCorte
+    WHERE Estado = 1
+    ORDER BY FechaCorte DESC;
 
-        BEGIN TRAN;
+ 
 
-        -- Tomar un registro sin que otro hilo lo tome
-        SELECT TOP 1
-            @NoTarjeta = No_Tarjeta,
-            @NoCuenta = No_Cuenta,
-            @NoCuentaVASA = No_Cuenta_VASA,
-            @Nombre = Nombre,
-            @Correo = Correo,
-            @Origen = Origen,
-            @FechaCorte = Fecha_Corte
-        FROM dbo.BandejaEstadoCuenta WITH (UPDLOCK, READPAST)
-        WHERE Estado = 0
+SELECT TOP 1 
+    @No_Cuenta = No_Cuenta
+FROM dbo.BandejaEncabezado
+WHERE No_Tarjeta = @NoTarjeta
+AND Fecha_Corte = @FechaCorte;
 
-        --  Si no hay más registros
-        IF @NoTarjeta IS NULL
-        BEGIN
-            ROLLBACK TRAN;
-            RETURN;
-        END
+  --Agregado
+  DECLARE @Estado NVARCHAR(10)
+  SELECT TOP 1 @Estado = e.EstadoTarjeta
+  FROM dbo.Tarjetas e
+  WHERE e.NumeroTarjeta = @NoTarjeta
 
-        --  Generar JSON reutilizando tu SP actual
-        DECLARE @TablaJson TABLE (JsonEstadoCuenta VARCHAR(MAX));
+  --Encabezado
 
-        INSERT INTO @TablaJson
-        EXEC dbo.usp_EstadoCuentaJson @NoTarjeta;
+ 
 
-        SELECT TOP 1 @Json = JsonEstadoCuenta FROM @TablaJson;
+  SELECT @JSON=
+     '{' +'"Encabezado": {' +'"Origen": "' + LTRIM(RTRIM(ISNULL(hc.Origen, '')COLLATE DATABASE_DEFAULT)) + '",' +
+       '"Emisor": "' + LTRIM(RTRIM(ISNULL(hc.Emisor, ''))) + '"' +',' +
+     '"No_Cuenta": "' + LTRIM(RTRIM(ISNULL(hc.No_Cuenta, ''))) + '",' +
+     '"Nombre_TH_Tit": "' + LTRIM(RTRIM(ISNULL(hc.Nombre_TH_Tit, ''))) + '",' +
+     '"Emisor_Madre": "' + LTRIM(RTRIM(ISNULL(hc.Emisor_Madre, ''))) + '",' +
+     '"Cuenta_Madre": "' + LTRIM(RTRIM(ISNULL(hc.Cuenta_Madre, ''))) + '",' +
+     '"Nombre_Empresa": "' + LTRIM(RTRIM(ISNULL(hc.Nombre_Empresa, ''))) + '",' +
+     '"Tipo_Tarjeta": "' + LTRIM(RTRIM(ISNULL(hc.Tipo_Tarjeta, ''))) + '",' +
+     '"No_Tarjeta": "' + LTRIM(RTRIM(ISNULL(hc.No_Tarjeta, ''))) + '",' +
+     '"Fecha_Pago": "' + CONVERT(VARCHAR(10), ISNULL(hc.Fecha_Pago, ''),103) + '",' +
+     '"Fecha_Corte": "' + CONVERT(VARCHAR(10), ISNULL(hc.Fecha_Corte, ''),103) + '",' +
+     '"Pago_Contado_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Pago_Contado_MN, 0)) + ',' +
+     '"Pago_Minimo_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Pago_Minimo_MN, 0)) + ',' +
+     '"Saldo_Vencido_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Saldo_Vencido_MN, 0)) + ',' +
+     '"Saldo_Anterior_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Saldo_Anterior_MN, 0)) + ',' +
+     '"Saldo_Final_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Saldo_Final_MN, 0)) + ',' +
+     '"Compras_Deb_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Compras_Deb_MN, 0)) + ',' +
+     '"Pagos_Cred_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Pagos_Cred_MN, 0)) + ',' +
+     '"Sobregiro_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Sobregiro_MN, 0)) + ',' +
+     '"Cuota_Mes_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Cuota_Mes_MN, 0)) + ',' +
+     '"Pago_Contado_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Pago_Contado_ME, 0)) + ',' +
+     '"Pago_Minimo_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Pago_Minimo_ME, 0)) + ',' +
+     '"Saldo_Vencido_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Saldo_Vencido_ME, 0)) + ',' +
+     '"Saldo_Anterior_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Saldo_Anterior_ME, 0)) + ',' +
+     '"Saldo_Final_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Saldo_Final_ME, 0)) + ',' +
+     '"Saldo_Consumo_MN": ' + CONVERT(VARCHAR, ISNULL((hc.Compras_Deb_MN - hc.Interes_Corriente_MN + hc.Saldo_Anterior_MN - hc.Pagos_Cred_MN), 0)) + ',' +
+     '"Saldo_Consumo_ME": ' + CONVERT(VARCHAR, ISNULL((hc.Compras_Deb_ME - hc.Interes_Corriente_ME + hc.Saldo_Anterior_ME - hc.Pagos_Cred_ME), 0)) + ',' +
+     '"Compras_Deb_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Compras_Deb_ME, 0)) + ',' +
+     '"Pagos_Cred_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Pagos_Cred_ME, 0)) + ',' +
+     '"Sobregiro_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Sobregiro_ME, 0)) + ',' +
+     '"Cuota_Mes_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Cuota_Mes_ME, 0)) + ',' +
+     '"Moneda_Lim_Cre": "' + LTRIM(RTRIM(ISNULL(hc.Moneda_Lim_Cre, ''))) + '",' +
+     '"Limite_Credito": ' + CONVERT(VARCHAR, ISNULL(hc.Limite_Credito, 0)) + ',' +
+     '"Disponible_Cta_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Disponible_Cta_MN, 0)) + ',' +
+     '"Disponible_Cta_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Disponible_Cta_ME, 0)) + ',' +
+     '"Disponible_Ret_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Disponible_Ret_MN, 0)) + ',' +
+     '"Disponible_Ret_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Disponible_Ret_ME, 0)) + ',' +
+     '"PTS_Saldo_Ant": ' + CONVERT(VARCHAR, CAST(ISNULL(hc.PTS_Saldo_Ant, 0) AS BIGINT)) + ',' +
+     '"PTS_Ganados": ' + CONVERT(VARCHAR, CAST(ISNULL(hc.PTS_Ganados, 0) AS BIGINT)) + ',' +
+     '"PTS_Usuados": ' + CONVERT(VARCHAR, CAST(ISNULL(hc.PTS_Usuados, 0) AS BIGINT)) + ',' +
+     '"PTS_Saldo_Actual": ' + CONVERT(VARCHAR, CAST(ISNULL(hc.PTS_Saldo_Actual, 0) AS BIGINT)) + ',' +
+     '"Moneda_Lim_EF": "' + LTRIM(RTRIM(ISNULL(hc.Moneda_Lim_EF, ''))) + '",' +
+     '"EF_Limite": ' + CONVERT(VARCHAR, ISNULL(hc.EF_Limite, 0)) + ',' +
+     '"EF_Saldo_MN": ' + CONVERT(VARCHAR, ISNULL(hc.EF_Saldo_MN, 0)) + ',' +
+     '"EF_Debitos_MN": ' + CONVERT(VARCHAR, ISNULL(hc.EF_Debitos_MN, 0)) + ',' +
+     '"EF_Creditos_MN": ' + CONVERT(VARCHAR, ISNULL(hc.EF_Creditos_MN, 0)) + ',' +
+     '"EF_Saldo_ME": ' + CONVERT(VARCHAR, ISNULL(hc.EF_Saldo_ME, 0)) + ',' +
+     '"EF_Debitos_ME": ' + CONVERT(VARCHAR, ISNULL(hc.EF_Debitos_ME, 0)) + ',' +
+     '"EF_Creditos_ME": ' + CONVERT(VARCHAR, ISNULL(hc.EF_Creditos_ME, 0)) + ',' +
+     '"EF_Disponible_MN": ' + CONVERT(VARCHAR, ISNULL(hc.EF_Disponible_MN, 0)) + ',' +
+     '"EF_Disponible_ME": ' + CONVERT(VARCHAR, ISNULL(hc.EF_Disponible_ME, 0)) + ',' +
+     '"Tasa_Int_Anual_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Tasa_Int_Anual_MN, 0)) + ',' +
+     '"Tasa_Int_Anual_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Tasa_Int_Anual_ME, 0)) + ',' +
+     '"Direccion_1": "' + LTRIM(RTRIM(ISNULL(hc.Direccion_1, ''))) + '",' +
+     '"Direccion_2": "' + LTRIM(RTRIM(ISNULL(hc.Direccion_2, ''))) + '",' +
+     '"Direccion_3": "' + LTRIM(RTRIM(ISNULL(hc.Direccion_3, ''))) + '",' +
+     '"Apdo_Postal": "' + LTRIM(RTRIM(ISNULL(hc.Apdo_Postal, ''))) + '",' +
+     '"Ciudad": "' + LTRIM(RTRIM(ISNULL(hc.Cidudad, ''))) + '",' +
+     '"Mensaje_1": "' + LTRIM(RTRIM(ISNULL(CONVERT(VARCHAR(MAX),map.Mensaje), ''))) + '",' +
+     '"Mensaje_2": "' + LTRIM(RTRIM(ISNULL(hc.Mensaje_2, ''))) + '",' +
+     '"Mensaje_3": "' + LTRIM(RTRIM(ISNULL(hc.Mensaje_3, ''))) + '",' +
+     '"Mensaje_4": "' + LTRIM(RTRIM(ISNULL(hc.Mensaje_4, ''))) + '",' +
+     '"Mensaje_5": "' + LTRIM(RTRIM(ISNULL(hc.Mensaje_5, ''))) + '",' +
+     '"Tarjeta_Imprimir": "' + LTRIM(RTRIM(ISNULL(hc.Tarjeta_Imprimir, ''))) + '",' +
+     '"Costo_Anual_Tot_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Costo_Anual_Tot_MN, 0)) + ',' +
+     '"Costo_Anual_Tot_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Costo_Anual_Tot_ME, 0)) + ',' +
+     '"Plazo_Canc_Deuda_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Plazo_Canc_Deuda_MN, 0)) + ',' +
+     '"Plazo_Canc_Deuda_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Plazo_Canc_Deuda_ME, 0)) + ',' +
+     '"Interes_Pago_Min_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Interes_Pago_Min_MN, 0)) + ',' +
+     '"Interes_Pago_Min_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Interes_Pago_Min_ME, 0)) + ',' +
+     '"Correo": "' + LTRIM(RTRIM(ISNULL(hc.Correo, ''))) + '",' +
+     '"Limite_CreditoMN": ' + CONVERT(VARCHAR, ISNULL(hc.Limite_CreditoMN, 0)) + ',' +
+     '"Interes_Corriente_MN": ' + CONVERT(VARCHAR, ISNULL(hc.Interes_Corriente_MN, 0)) + ',' +
+     '"Interes_Corriente_ME": ' + CONVERT(VARCHAR, ISNULL(hc.Interes_Corriente_ME, 0)) + ',' +
+   --  '"Estado": ' + @Estado + '},'
+     '"Estado": ' + ISNULL(@Estado, '0') + '},'
 
-        IF @Json IS NULL OR LTRIM(RTRIM(@Json)) = ''
-            SET @Json = '{}';
+ 
 
-        --  UPDATE (marcar como procesado)
-        UPDATE dbo.BandejaEstadoCuenta
-        SET Estado = 1
-        WHERE No_Tarjeta = @NoTarjeta
-        AND No_Cuenta = @NoCuenta;
+  FROM dbo.BandejaEncabezado hc
+  LEFT JOIN dbo.CuentasArregloPagos ecap
+     ON hc.NoCuentaClaro = ecap.NumeroCuenta
+     AND ecap.FechaCorte = @FechaCorte
+  LEFT JOIN dbo.MensajeArregloPagos map
+     ON map.idMensaje = ecap.idMensaje
+  WHERE hc.Fecha_Corte = @FechaCorte
+  AND hc.No_Cuenta = @No_Cuenta
 
-        --  INSERT histórico
-        INSERT INTO dbo.HistoricoMaestroEstadosCuentaJSON
-        (
-            FechaCorte,
-            NoTarjeta,
-            NoCuenta,
-            NoCuentaVASA,
-            Nombre,
-            Correo,
-            Origen,
-            Lote,
-            Procesado,
-            FechaEjecucion
-        )
-        VALUES
-        (
-            @FechaCorte,
-            @NoTarjeta,
-            @NoCuenta,
-            @NoCuentaVASA,
-            @Nombre,
-            @Correo,
-            @Origen,
-            NULL,
-            1,
-            GETDATE()
-        );
+ 
 
-        COMMIT TRAN;
+  SELECT @Json=@Json+'"Detalle":['
 
-        --  DEVOLVER RESULTADO
-        SELECT 
-            @NoTarjeta AS NoTarjeta,
-            @Json AS JsonEstadoCuenta;
+ 
 
-    END TRY
-    BEGIN CATCH
-        ROLLBACK TRAN;
+  --Detalle
+    SELECT  @JsonDetalle = '{"Fecha_Consumo":"'+
+        CONVERT(VARCHAR(10),D.Fecha_Consumo, 103)  +'", "Tipo_Reg":'+
+        RTRIM(LTRIM(CONVERT(VARCHAR,D.Tipo_Reg)))+', "Descripcion_Mov":"'+
+        RTRIM(LTRIM(D.Descripcion_Mov))+'", "DebitosMN":'+
+        CONVERT(VARCHAR,D.DebitosMN)+', "CreditosMN":'+
+        CONVERT(VARCHAR,D.CreditosMN)+', "DebitosME":'+
+        CONVERT(VARCHAR,D.DebitosME)+', "CreditosME":'+
+        CONVERT(VARCHAR,D.CreditosME)+'},'      
+      FROM (
 
-        DECLARE @Error NVARCHAR(MAX) = ERROR_MESSAGE();
-        RAISERROR(@Error, 16, 1);
-    END CATCH
+      --Movimientos
+      SELECT
+         LTrim(RTrim(a.EC_DetalleNo_Cuenta)) No_Cuenta
+         ,a.EC_DetalleNo_Tarjeta No_Tarjeta
+         ,LTrim(RTrim(a.No_Autorizacion)) No_Autorizacion
+         ,a.Fecha_Corte
+         ,a.Fecha_Consumo
+         ,1 Tipo_Reg
+         ,LTrim(RTrim(a.Descripcion_Mov)) Descripcion_Mov
+         ,CASE WHEN a.Moneda_Mov = 'HN' AND b.TipoMovimiento = 'D' THEN a.Monto_Mov ELSE 0 END As DebitosMN
+         ,CASE WHEN a.Moneda_Mov = 'HN' AND b.TipoMovimiento = 'C' THEN a.Monto_Mov ELSE 0 END As CreditosMN
+         ,CASE WHEN a.Moneda_Mov = 'DO' AND b.TipoMovimiento = 'D' THEN a.Monto_Mov ELSE 0 END As DebitosME
+         ,CASE WHEN a.Moneda_Mov = 'DO' AND b.TipoMovimiento = 'C' THEN a.Monto_Mov ELSE 0 END As CreditosME  
+
+      From
+        dbo.BandejaDetalle a
+      INNER JOIN dbo.TiposMovimientos b
+        ON b.CodMovimiento = a.Codigo_Mov
+      WHERE a.Fecha_Corte = @FechaCorte
+      AND a.EC_DetalleNo_Cuenta = @No_Cuenta
+
+    --Subtotales
+    UNION ALL
+
+ 
+
+      Select
+        LTrim(RTrim(a.EC_DetalleNo_Cuenta)) No_Cuenta
+         ,a.EC_DetalleNo_Tarjeta No_Tarjeta
+         ,'' No_Autorizacion
+         ,a.Fecha_Corte
+         ,a.Fecha_Corte Fecha_Consumo
+         ,2 Tipo_Reg
+         ,'Subtotal ' + LTrim(RTrim(a.Nombre_TH_P)) + ' ' + '******' +
+        a.Tarjeta_Imprimir Descripcion_Mov
+         ,SUM(CASE WHEN a.Moneda_Mov = 'HN' And b.TipoMovimiento = 'D' And LTrim(RTrim(b.ClaseMovimiento)) <> 'MP' THEN a.Monto_Mov ELSE 0 END) DebitosMN
+         ,SUM(CASE WHEN a.Moneda_Mov = 'HN' And b.TipoMovimiento = 'C' And LTrim(RTrim(b.ClaseMovimiento)) <> 'MP' THEN a.Monto_Mov ELSE 0 END) CreditosMN
+         ,SUM(CASE WHEN a.Moneda_Mov = 'DO' And b.TipoMovimiento = 'D' And LTrim(RTrim(b.ClaseMovimiento)) <> 'MP' THEN a.Monto_Mov ELSE 0 END) DebitosME
+         ,SUM(CASE WHEN a.Moneda_Mov = 'DO' And b.TipoMovimiento = 'C' And LTrim(RTrim(b.ClaseMovimiento)) <> 'MP' THEN a.Monto_Mov ELSE 0 END) CreditosME
+
+      From
+        dbo.BandejaDetalle a
+      INNER JOIN dbo.TiposMovimientos b
+        ON b.CodMovimiento = a.Codigo_Mov
+      WHERE a.Fecha_Corte = @FechaCorte
+        AND a.EC_DetalleNo_Cuenta = @No_Cuenta
+      Group By
+        a.Codigo_Emisor
+         ,a.EC_DetalleNo_Cuenta
+         ,a.EC_DetalleNo_Tarjeta
+         ,a.Fecha_Corte
+         ,a.Nombre_TH_P
+         ,Tarjeta_Imprimir
+
+ 
+
+    UNION ALL
+
+    --Totales
+      Select
+        LTrim(RTrim(a.EC_DetalleNo_Cuenta)) No_Cuenta
+         ,'90000000000000000' No_Tarjeta
+         ,'' No_Autorizacion
+         ,a.Fecha_Corte
+         ,a.Fecha_Corte Fecha_Consumo
+         ,3 Tipo_Reg
+         ,'Total Titular + Adicional' Descripcion_Mov
+         ,SUM(CASE WHEN a.Moneda_Mov = 'HN' And b.TipoMovimiento = 'D' And LTrim(RTrim(b.ClaseMovimiento)) <> 'MP' THEN a.Monto_Mov ELSE 0 END) DebitosMN
+         ,SUM(CASE WHEN a.Moneda_Mov = 'HN' And b.TipoMovimiento = 'C' And LTrim(RTrim(b.ClaseMovimiento)) <> 'MP' THEN a.Monto_Mov ELSE 0 END) CreditosMN
+         ,SUM(CASE WHEN a.Moneda_Mov = 'DO' And b.TipoMovimiento = 'D' And LTrim(RTrim(b.ClaseMovimiento)) <> 'MP' THEN a.Monto_Mov ELSE 0 END) DebitosME
+         ,SUM(CASE WHEN a.Moneda_Mov = 'DO' And b.TipoMovimiento = 'C' And LTrim(RTrim(b.ClaseMovimiento)) <> 'MP' THEN a.Monto_Mov ELSE 0 END) CreditosME      
+      From
+        dbo.BandejaDetalle a
+      INNER JOIN dbo.TiposMovimientos b
+        ON b.CodMovimiento = a.Codigo_Mov
+      WHERE a.Fecha_Corte = @FechaCorte
+      AND a.EC_DetalleNo_Cuenta = @No_Cuenta
+      Group By
+         a.EC_DetalleNo_Cuenta
+         ,a.Fecha_Corte
+
+      )D
+    ORDER BY D.No_Cuenta, D.No_Tarjeta, D.Fecha_Consumo, D.Tipo_Reg;
+
+ 
+
+    
+    IF(@JsonDetalle IS NULL)
+    BEGIN
+      set @JsonDetalle = ',';
+    END
+
+    select @Json = @Json  + @JsonDetalle;
+
+ 
+
+ 
+
+    SELECT @Json=LEFT(@Json, LEN(@Json)-1)+'], "Financiamientos":['
+
+ 
+
+      --Financiamientos
+
+ 
+
+      SELECT @JsonFinanciamientos = '{' +
+         '"Tipo": "' + Tipo + '",' +
+         '"Fecha": "' + ISNULL(CONVERT(varchar(10), Fecha, 103), '') + '",' +
+         '"Monto": ' + ISNULL(CONVERT(varchar(20), Monto), '0') + ',' +
+         '"Moneda": "' + RTRIM(ISNULL(Moneda, '')) + '",' +
+         '"Cuota": ' + ISNULL(CONVERT(varchar(20), Cuota), '0') + ',' +
+         '"Plazo": ' + ISNULL(CONVERT(varchar(20), Plazo), '0') + ',' +
+         '"CuotaAplicada": ' + ISNULL(CONVERT(varchar(20), CuotaAplicada), '0') + ',' +
+         '"Tasa": "' + RTRIM(ISNULL(Tasa, '0%')) + '",' +
+         '"Saldo": ' + ISNULL(CONVERT(varchar(20), Saldo), '0') +
+         '},' 
+      FROM
+      (
+         SELECT
+           'Intrafinanciamientos' Tipo,
+           f.FechaOtorgamiento Fecha,
+           f.ImporteTotalPlan Monto,
+           f.MonedaMovimiento Moneda,
+           f.Importe Cuota,
+           f.CantidadCuotasPlan Plazo,
+           f.NoCuotaLiquidada CuotaAplicada,
+           CASE
+             WHEN f.PlanExtraTasa = 0 THEN '0%'
+             ELSE RTRIM(CAST(CAST(f.PlanExtraTasa AS NUMERIC(10,2)) AS CHAR(10))) + '%'
+           END Tasa,
+           f.PlanCuotaCapitalPend Saldo
+         FROM dbo.BandejaFinanciamientos f
+         WHERE
+           f.NumeroCuenta = @No_Cuenta AND
+           f.FechaCierre = @FechaCorte AND
+           f.PlanCuotaCapitalPend > 0 AND
+           f.EsIntra = 1
+         UNION ALL
+         SELECT
+           'Extrafinanciamientos' Tipo,
+           f.FechaOtorgamiento Fecha,
+           f.ImporteTotalPlan Monto,
+           f.MonedaMovimiento Moneda,
+           f.Importe Cuota,
+           f.CantidadCuotasPlan Plazo,
+           f.NoCuotaLiquidada CuotaAplicada,
+           CASE
+             WHEN f.PlanExtraTasa = 0 THEN '0%'
+             ELSE RTRIM(CAST(CAST(f.PlanExtraTasa AS NUMERIC(10,2)) AS CHAR(10))) + '%'
+           END Tasa,
+           f.PlanCuotaCapitalPend Saldo
+         FROM dbo.BandejaFinanciamientos f
+         WHERE
+           f.NumeroCuenta = @No_Cuenta AND
+           f.FechaCierre = @FechaCorte AND
+           f.PlanCuotaCapitalPend > 0 AND
+           f.EsExtra = 1
+      )  AS Data
+
+ 
+
+ 
+
+      
+
+ 
+
+    IF(@JsonFinanciamientos IS NULL)
+    BEGIN
+      set @JsonFinanciamientos = ',';
+    END
+
+    select @Json = @Json  + @JsonFinanciamientos;
+
+ 
+
+    SELECT @Json = LEFT(@Json, LEN(@Json)-1) + ']}';
+
+ 
+
+    SELECT @Json AS 'JsonEstadoCuenta'
+
 END
 
+ 
+
+ 
 
 
 
 
 
-No tengo ni idea de donde se puede estar quedando :c 
+
