@@ -1,95 +1,67 @@
-Necesito realizar la inserción de estos datos:
+Ayudame a hacer el insert a esta tabla del as400  TCATV3DAT.CONTRATO;
 
+Con los 4691 datos
 
-
-(Te lo adjunté )
-
-
-
-
-Esta es la tabla:
-
-
-USE [BandejaVASA_PRD]
-GO
-
-/****** Object:  Table [dbo].[BandejaContratos]    Script Date: 7/12/2026 11:59:57 ******/
-SET ANSI_NULLS ON
-GO
-
-SET QUOTED_IDENTIFIER ON
-GO
-
-CREATE TABLE [dbo].[BandejaContratos](
-	[Id] [int] IDENTITY(1,1) NOT NULL,
-	[Origen] [varchar](100) NULL,
-	[NumeroCuenta] [varchar](100) NULL,
-	[NumeroTarjeta] [varchar](100) NULL,
-	[Bin] [varchar](100) NULL,
-	[CodigoProducto] [varchar](100) NULL,
-	[DescEmisor] [varchar](100) NULL,
-	[NombreCliente] [varchar](100) NULL,
-	[SegundoNombre] [varchar](100) NULL,
-	[Apellido1] [varchar](100) NULL,
-	[Apellido2] [varchar](100) NULL,
-	[NombreEmbozado] [varchar](100) NULL,
-	[Identidad] [varchar](100) NULL,
-	[TipoTarjeta] [varchar](100) NULL,
-	[NombreEmpresa] [varchar](100) NULL,
-	[CedulaJuridica] [varchar](100) NULL,
-	[DireccionEstadoCuenta1] [varchar](100) NULL,
-	[DireccionEstadoCuenta2] [varchar](100) NULL,
-	[DireccionEstadoCuenta3] [varchar](100) NULL,
-	[Ciudad] [varchar](100) NULL,
-	[ApartadoPostal] [varchar](100) NULL,
-	[LocalidadRetiro] [varchar](100) NULL,
-	[Telefono1] [varchar](100) NULL,
-	[Telefono2] [varchar](100) NULL,
-	[Telefono3] [varchar](100) NULL,
-	[CicloCorte] [varchar](100) NULL,
-	[LimiteCreditoML] [varchar](100) NULL,
-	[LimiteCreditoME] [varchar](100) NULL,
-	[PlazoFinanciamiento] [varchar](100) NULL,
-	[TasaCambio] [varchar](100) NULL,
-	[NombreFiador1] [varchar](100) NULL,
-	[Apellido1Fiador1] [varchar](100) NULL,
-	[Apellido2Fiador1] [varchar](100) NULL,
-	[NumCedulaFiador1] [varchar](100) NULL,
-	[DireccionFiador1] [varchar](100) NULL,
-	[NombreFiador2] [varchar](100) NULL,
-	[Apellido1Fiador2] [varchar](100) NULL,
-	[Apellido2Fiador2] [varchar](100) NULL,
-	[NumCedulaFiador2] [varchar](100) NULL,
-	[DireccionFiador2] [varchar](100) NULL,
-	[NombreFiador3] [varchar](100) NULL,
-	[Apellido1Fiador3] [varchar](100) NULL,
-	[Apellido2Fiador3] [varchar](100) NULL,
-	[NumCedulaFiador3] [varchar](100) NULL,
-	[DireccionFiador3] [varchar](100) NULL,
-	[DescripcionSeguro1] [varchar](100) NULL,
-	[MontoSeguro1] [varchar](100) NULL,
-	[DescripcionSeguro2] [varchar](100) NULL,
-	[MontoSeguro2] [varchar](100) NULL,
-	[ImprimirContrato] [varchar](100) NULL,
-	[ImprimirSobre] [varchar](100) NULL,
-	[OrigenEmbozado] [varchar](100) NULL,
-	[TipoPersoneria] [varchar](100) NULL,
-	[TipoCliente] [varchar](100) NULL,
-	[S2gNit] [varchar](100) NULL,
-	[TarjetaImprimir] [varchar](100) NULL,
-	[TarjetaTruncada] [varchar](100) NULL,
-	[Correo] [varchar](100) NULL,
-	[FechaFinVigencia] [varchar](100) NULL,
-	[NoProceso] [varchar](100) NULL,
-	[NombreArchivo] [varchar](100) NULL,
-	[CodigoDistribucion] [varchar](100) NULL,
-	[NombreArchivoCompleto] [varchar](100) NULL,
-PRIMARY KEY CLUSTERED 
-(
-	[Id] ASC
-)WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON) ON [PRIMARY]
-) ON [PRIMARY]
-GO
-
-
-Ayudame con el insert
+TABLE_CAT	TABLE_SCHEM	TABLE_NAME	COLUMN_NAME	DATA_TYPE	TYPE_NAME	COLUMN_SIZE	BUFFER_LENGTH	DECIMAL_DIGITS	NUM_PREC_RADIX	NULLABLE	REMARKS	COLUMN_DEF	SQL_DATA_TYPE	SQL_DATETIME_SUB	CHAR_OCTET_LENGTH	ORDINAL_POSITION	IS_NULLABLE	SCOPE_CATALOG	SCOPE_SCHEMA	SCOPE_TABLE	SOURCE_DATA_TYPE	IS_AUTOINCREMENT	IS_GENERATEDCOLUMN
+C70DD220	TCATV3DAT	CONTRATO	ORIGEN	1	CHAR	4	4	(null)	(null)	0	(null)	' '	1	(null)	4	1	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NUMEROCUENTA	1	CHAR	13	13	(null)	(null)	0	(null)	' '	1	(null)	13	2	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NUMEROTARJETA	1	CHAR	16	16	(null)	(null)	0	(null)	' '	1	(null)	16	3	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	BIN	1	CHAR	10	10	(null)	(null)	0	(null)	' '	1	(null)	10	4	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	CODIGOPRODUCTO	1	CHAR	6	6	(null)	(null)	0	(null)	' '	1	(null)	6	5	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	DESCEMISOR	1	CHAR	30	30	(null)	(null)	0	(null)	' '	1	(null)	30	6	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NOMBRECLIENTE	1	CHAR	20	20	(null)	(null)	0	(null)	' '	1	(null)	20	7	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	SEGUNDONOMBRE	1	CHAR	23	23	(null)	(null)	0	(null)	' '	1	(null)	23	8	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	APELLIDO1	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	9	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	APELLIDO2	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	10	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NOMBREEMBOZADO	1	CHAR	30	30	(null)	(null)	0	(null)	' '	1	(null)	30	11	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	IDENTIDAD	1	CHAR	19	19	(null)	(null)	0	(null)	' '	1	(null)	19	12	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	TIPOTARJETA	1	CHAR	1	1	(null)	(null)	0	(null)	' '	1	(null)	1	13	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NOMBREEMPRESA	1	CHAR	40	40	(null)	(null)	0	(null)	' '	1	(null)	40	14	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	CEDULAJURIDICA	1	CHAR	19	19	(null)	(null)	0	(null)	' '	1	(null)	19	15	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	DIRECCIONESTADOCUENTA1	1	CHAR	40	40	(null)	(null)	0	(null)	' '	1	(null)	40	16	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	DIRECCIONESTADOCUENTA2	1	CHAR	40	40	(null)	(null)	0	(null)	' '	1	(null)	40	17	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	DIRECCIONESTADOCUENTA3	1	CHAR	40	40	(null)	(null)	0	(null)	' '	1	(null)	40	18	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	CIUDAD	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	19	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	APARTADOPOSTAL	1	CHAR	33	33	(null)	(null)	0	(null)	' '	1	(null)	33	20	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	LOCALIDADRETIRO	1	CHAR	2	2	(null)	(null)	0	(null)	' '	1	(null)	2	21	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	TELEFONO1	1	CHAR	30	30	(null)	(null)	0	(null)	' '	1	(null)	30	22	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	TELEFONO2	1	CHAR	30	30	(null)	(null)	0	(null)	' '	1	(null)	30	23	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	TELEFONO3	1	CHAR	30	30	(null)	(null)	0	(null)	' '	1	(null)	30	24	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	CICLOCORTE	1	CHAR	2	2	(null)	(null)	0	(null)	' '	1	(null)	2	25	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	LIMITECREDITOML	3	DECIMAL	19	21	2	10	0	(null)	0	3	(null)	(null)	26	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	LIMITECREDITOME	3	DECIMAL	19	21	2	10	0	(null)	0	3	(null)	(null)	27	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	PLAZOFINANCIAMIENTO	3	DECIMAL	3	5	0	10	0	(null)	0	3	(null)	(null)	28	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	TASACAMBIO	3	DECIMAL	19	21	2	10	0	(null)	0	3	(null)	(null)	29	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NOMBREFIADOR1	1	CHAR	40	40	(null)	(null)	0	(null)	' '	1	(null)	40	30	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	APELLIDO1FIADOR1	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	31	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	APELLIDO2FIADOR1	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	32	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NUMCEDULAFIADOR1	1	CHAR	19	19	(null)	(null)	0	(null)	' '	1	(null)	19	33	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	DIRECCIONFIADOR1	1	CHAR	80	80	(null)	(null)	0	(null)	' '	1	(null)	80	34	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NOMBREFIADOR2	1	CHAR	40	40	(null)	(null)	0	(null)	' '	1	(null)	40	35	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	APELLIDO1FIADOR2	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	36	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	APELLIDO2FIADOR2	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	37	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NUMCEDULAFIADOR2	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	38	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	DIRECCIONFIADOR2	1	CHAR	80	80	(null)	(null)	0	(null)	' '	1	(null)	80	39	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NOMBREFIADOR3	1	CHAR	40	40	(null)	(null)	0	(null)	' '	1	(null)	40	40	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	APELLIDO1FIADOR3	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	41	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	APELLIDO2FIADOR3	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	42	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NUMCEDULAFIADOR3	1	CHAR	15	15	(null)	(null)	0	(null)	' '	1	(null)	15	43	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	DIRECCIONFIADOR3	1	CHAR	80	80	(null)	(null)	0	(null)	' '	1	(null)	80	44	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	DESCRIPCIONSEGURO1	1	CHAR	40	40	(null)	(null)	0	(null)	' '	1	(null)	40	45	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	MONTOSEGURO1	3	DECIMAL	19	21	2	10	0	(null)	0	3	(null)	(null)	46	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	DESCRIPCIONSEGURO2	1	CHAR	40	40	(null)	(null)	0	(null)	' '	1	(null)	40	47	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	MONTOSEGURO2	3	DECIMAL	19	21	2	10	0	(null)	0	3	(null)	(null)	48	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	IMPRIMIRCONTRATO	3	DECIMAL	10	12	0	10	0	(null)	0	3	(null)	(null)	49	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	IMPRIMIRSOBRE	3	DECIMAL	10	12	0	10	0	(null)	0	3	(null)	(null)	50	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	ORIGENEMBOZADO	1	CHAR	10	10	(null)	(null)	0	(null)	' '	1	(null)	10	51	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	TIPOPERSONERIA	1	CHAR	10	10	(null)	(null)	0	(null)	' '	1	(null)	10	52	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	TIPOCLIENTE	1	CHAR	10	10	(null)	(null)	0	(null)	' '	1	(null)	10	53	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	S2GNIT	1	CHAR	25	25	(null)	(null)	0	(null)	' '	1	(null)	25	54	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	TARJETAIMPRIMIR	1	CHAR	4	4	(null)	(null)	0	(null)	' '	1	(null)	4	55	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	TARJETATRUNCADA	1	CHAR	19	19	(null)	(null)	0	(null)	' '	1	(null)	19	56	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	CORREO	1	CHAR	80	80	(null)	(null)	0	(null)	' '	1	(null)	80	57	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	FECHAFINVIGENCIA	1	CHAR	10	10	(null)	(null)	0	(null)	' '	1	(null)	10	58	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NOPROCESO	1	CHAR	8	8	(null)	(null)	0	(null)	' '	1	(null)	8	59	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NOMBREARCHIVO	1	CHAR	18	18	(null)	(null)	0	(null)	' '	1	(null)	18	60	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	CODIGODISTRIBUCION	1	CHAR	10	10	(null)	(null)	0	(null)	' '	1	(null)	10	61	NO	(null)	(null)	(null)	(null)	NO	NO
+C70DD220	TCATV3DAT	CONTRATO	NOMBREARCHIVOCOMPLETO	1	CHAR	50	50	(null)	(null)	0	(null)	' '	1	(null)	50	62	NO	(null)	(null)	(null)	(null)	NO	NO
