@@ -1,13 +1,201 @@
-Ayudame a realizar una plantilla de lo que hay que restaurar para el siguiente VUELCO
+No se si recuerdas un desarrollo que hicimos para Estados de Cuenta JSON
 
-* Lo que hay que restaurar de Producción a Pruebas
+El problema que tengo es que, en el archivo json que se genera para enviar los Estados de CUenta de la TC
+No se están oncliyendo los financiamientos :c como que si no hibiesen :c 
 
-Server: PCI-THBE
-BD: BandejaVASA:
-Tabla: MaestrosSaldos
-Tabla: MaestrosExtras
 
-Server: PCI-THBE
-BD: BandejaATH:
-Tabla: EquivalentesTarjetas
-Tabla: EquivalentesCuentas
+
+USE [EstadosCuentaJSONProcesador]
+GO
+/****** Object:  StoredProcedure [dbo].[usp_LlenarBandejaEstadoCuenta]    Script Date: 8/12/2026 15:46:22 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+
+
+ALTER PROCEDURE [dbo].[usp_LlenarBandejaEstadoCuenta]
+
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+
+        TRUNCATE TABLE dbo.BandejaEstadoCuenta;
+        DECLARE @Cantidad INT;
+        DECLARE @FechaCorte DATE;
+
+        SELECT @Cantidad = COUNT(*) 
+        FROM dbo.BandejaEstadoCuenta;
+
+        SELECT @FechaCorte = Fecha_Corte
+		FROM dbo.BandejaEncabezado;
+     
+
+        IF (@Cantidad < 1)
+        BEGIN
+            INSERT INTO dbo.BandejaEstadoCuenta
+            (
+               [Fecha_Corte]
+      ,[No_Tarjeta]
+      ,[No_Cuenta]
+      ,[No_Cuenta_VASA]
+      ,[Nombre]
+      ,[Correo]
+      ,[Origen]
+      ,[Estado]
+            )
+            SELECT
+                h.Fecha_Corte,
+                TRIM(h.No_Tarjeta),
+                TRIM(h.No_Cuenta),
+				TRIM(h.NoCuentaClaro) AS No_Cuenta_VASA,
+				TRIM(h.Nombre_TH_Tit) AS Nombre,
+                TRIM(h.Correo),
+				TRIM(h.Origen),
+                0
+            FROM dbo.BandejaEncabezado h
+            WHERE
+                h.Fecha_Corte = @FechaCorte
+				AND h.origen IN (SELECT Origen FROM dbo.ParametrosOrigenes WHERE Estado = 1)
+                AND h.Correo <> ''
+                AND h.Correo NOT IN
+                (
+                    SELECT Correo
+                    FROM dbo.CorreosNoValidos
+                    WHERE Estado = 1
+                )
+                AND
+                (
+                    EXISTS
+                    (
+                        SELECT 1
+                        FROM dbo.BandejaDetalle d
+                        WHERE d.EC_DetalleNo_Cuenta = h.No_Cuenta
+                        AND d.Fecha_Corte = h.Fecha_Corte
+                    )
+                    OR h.Pago_Contado_MN <> 0
+                    OR h.Pago_Contado_ME <> 0
+                );
+        END
+	END
+
+
+
+
+
+
+
+
+USE [EstadosCuentaJSONProcesador]
+GO
+/****** Object:  StoredProcedure [dbo].[usp_ProcesarSiguienteEstadoCuenta]    Script Date: 8/12/2026 15:46:48 ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+ALTER   PROCEDURE [dbo].[usp_ProcesarSiguienteEstadoCuenta]
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    DECLARE 
+        @NoTarjeta VARCHAR(16),
+        @NoCuenta VARCHAR(25),
+        @NoCuentaVASA VARCHAR(25),
+        @Nombre VARCHAR(255),
+        @Correo VARCHAR(255),
+        @Origen VARCHAR(4),
+        @FechaCorte DATE,
+        @Json VARCHAR(MAX);
+
+    BEGIN TRY
+
+        BEGIN TRAN;
+
+        -- Tomar un registro sin que otro hilo lo tome
+        SELECT TOP 1
+            @NoTarjeta = No_Tarjeta,
+            @NoCuenta = No_Cuenta,
+            @NoCuentaVASA = No_Cuenta_VASA,
+            @Nombre = Nombre,
+            @Correo = Correo,
+            @Origen = Origen,
+            @FechaCorte = Fecha_Corte
+        FROM dbo.BandejaEstadoCuenta WITH (UPDLOCK, READPAST)
+        WHERE Estado = 0
+
+        --  Si no hay más registros
+        IF @NoTarjeta IS NULL
+        BEGIN
+            ROLLBACK TRAN;
+            RETURN;
+        END
+
+        --  Generar JSON reutilizando tu SP actual
+        DECLARE @TablaJson TABLE (JsonEstadoCuenta VARCHAR(MAX));
+
+        INSERT INTO @TablaJson
+        EXEC dbo.usp_EstadoCuentaJson @NoTarjeta;
+
+        SELECT TOP 1 @Json = JsonEstadoCuenta FROM @TablaJson;
+
+        IF @Json IS NULL OR LTRIM(RTRIM(@Json)) = ''
+            SET @Json = '{}';
+
+        --  UPDATE (marcar como procesado)
+        UPDATE dbo.BandejaEstadoCuenta
+        SET Estado = 1
+        WHERE No_Tarjeta = @NoTarjeta
+        AND No_Cuenta = @NoCuenta;
+
+        --  INSERT histórico
+        INSERT INTO dbo.HistoricoMaestroEstadosCuentaJSON
+        (
+            FechaCorte,
+            NoTarjeta,
+            NoCuenta,
+            NoCuentaVASA,
+            Nombre,
+            Correo,
+            Origen,
+            Lote,
+            Procesado,
+            FechaEjecucion
+        )
+        VALUES
+        (
+            @FechaCorte,
+            @NoTarjeta,
+            @NoCuenta,
+            @NoCuentaVASA,
+            @Nombre,
+            @Correo,
+            @Origen,
+            NULL,
+            1,
+            GETDATE()
+        );
+
+        COMMIT TRAN;
+
+        --  DEVOLVER RESULTADO
+        SELECT 
+            @NoTarjeta AS NoTarjeta,
+            @Json AS JsonEstadoCuenta;
+
+    END TRY
+    BEGIN CATCH
+        ROLLBACK TRAN;
+
+        DECLARE @Error NVARCHAR(MAX) = ERROR_MESSAGE();
+        RAISERROR(@Error, 16, 1);
+    END CATCH
+END
+
+
+
+
+
+
+No tengo ni idea de donde se puede estar quedando :c 
