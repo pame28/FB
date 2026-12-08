@@ -1,17 +1,6 @@
-USE [BPSGRC];
-DECLARE @NoUsuario VARCHAR(25) = '5000001552011';
-
--- Todas las tarjetas de la cuenta que llegaron a TarjetasAnteriores
-SELECT NumeroTarjeta, '[' + EstadoTarjeta + ']' AS Estado, '[' + CategoriaTarjeta + ']' AS Categoria,
+SELECT NumeroTarjeta,
+       EstadoTarjeta,
+       '[' + CAST(CategoriaTarjeta AS VARCHAR(10)) + ']' AS Categoria,
        CodigoProblemaTarjeta, ModeloLiquidacion, GrupoAfinidad, NoEmpleadoCtaEmpresa
 FROM TarjetasAnteriores
 WHERE NoUsuario = @NoUsuario;
-
--- ¿En qué tabla final quedó la cuenta y con qué tarjeta?
-SELECT 'TarjetasPersonales' Tabla, NumeroTarjeta FROM TarjetasPersonales WHERE NoUsuario = @NoUsuario
-UNION ALL SELECT 'TarjetasCastigadas',  NumeroTarjeta FROM TarjetasCastigadas  WHERE NoUsuario = @NoUsuario
-UNION ALL SELECT 'TarjetasProblemasNC', NumeroTarjeta FROM TarjetasProblemasNC WHERE NoUsuario = @NoUsuario
-UNION ALL SELECT 'TarjetaNoRenovar',    NumeroTarjeta FROM TarjetaNoRenovar    WHERE NoUsuario = @NoUsuario
-UNION ALL SELECT 'TarjetasProblemasF1', NumeroTarjeta FROM TarjetasProblemasF1 WHERE NoUsuario = @NoUsuario
-UNION ALL SELECT 'TarjetasCanceladas',  NumeroTarjeta FROM TarjetasCanceladas  WHERE NoUsuario = @NoUsuario
-UNION ALL SELECT 'TarjetasEmpresariales', NumeroTarjeta FROM TarjetasEmpresariales WHERE NoUsuario = @NoUsuario;
