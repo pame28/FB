@@ -1,45 +1,17 @@
 USE [BPSGRC];
+DECLARE @NoUsuario VARCHAR(25) = '5000001552011';
 
-DECLARE @Tarjeta VARCHAR(16) = '1000000001997439';
-DECLARE @NoUsuario VARCHAR(25), @CuentaClaro VARCHAR(25), @Producto VARCHAR(10);
+-- Todas las tarjetas de la cuenta que llegaron a TarjetasAnteriores
+SELECT NumeroTarjeta, '[' + EstadoTarjeta + ']' AS Estado, '[' + CategoriaTarjeta + ']' AS Categoria,
+       CodigoProblemaTarjeta, ModeloLiquidacion, GrupoAfinidad, NoEmpleadoCtaEmpresa
+FROM TarjetasAnteriores
+WHERE NoUsuario = @NoUsuario;
 
-SELECT @NoUsuario = NoUsuario, @CuentaClaro = NoCuentaClaro, @Producto = CodigoProducto
-FROM ETarjetas WHERE NumeroTarjeta = @Tarjeta;
-
-SELECT Paso, CASE WHEN Cumple = 1 THEN 'OK' ELSE '*** FALLA ***' END AS Resultado
-FROM (
-  SELECT 1 Orden, '01 Tarjeta existe en EPosicionDiaria' Paso,
-         CASE WHEN EXISTS (SELECT 1 FROM EPosicionDiaria WHERE NumeroTarjeta = @Tarjeta) THEN 1 ELSE 0 END Cumple
-  UNION ALL SELECT 2, '02 Cuenta existe en EUsuarios',
-         CASE WHEN EXISTS (SELECT 1 FROM EUsuarios WHERE NoUsuario = @NoUsuario) THEN 1 ELSE 0 END
-  UNION ALL SELECT 3, '03 Fila 0000000000000000 en EPosicionDiaria con su NoCuentaClaro',
-         CASE WHEN EXISTS (SELECT 1 FROM EPosicionDiaria WHERE NumeroTarjeta = '0000000000000000' AND NoCuentaClaro = @CuentaClaro) THEN 1 ELSE 0 END
-  UNION ALL SELECT 4, '04 ModeloLiquidacion <> 999',
-         CASE WHEN EXISTS (SELECT 1 FROM EUsuarios WHERE NoUsuario = @NoUsuario AND ModeloLiquidacion <> '999') THEN 1 ELSE 0 END
-  UNION ALL SELECT 5, '05 NoClienteUnico con valor en EPosicionDiaria',
-         CASE WHEN EXISTS (SELECT 1 FROM EPosicionDiaria WHERE NumeroTarjeta = @Tarjeta AND LEN(LTRIM(RTRIM(NoClienteUnico))) > 0) THEN 1 ELSE 0 END
-  UNION ALL SELECT 6, '06 No está en uvw_CuentasCanceladas',
-         CASE WHEN NOT EXISTS (SELECT 1 FROM uvw_CuentasCanceladas WHERE NoUsuario = @NoUsuario) THEN 1 ELSE 0 END
-  UNION ALL SELECT 7, '07 Producto existe en ParBINProducto (si no, b.BIN es NULL y el NOT IN la saca)',
-         CASE WHEN EXISTS (SELECT 1 FROM ParBINProducto b JOIN EPosicionDiaria p ON p.CodigoProducto = b.Producto WHERE p.NumeroTarjeta = @Tarjeta) THEN 1 ELSE 0 END
-  UNION ALL SELECT 8, '08 BIN distinto de 419800',
-         CASE WHEN EXISTS (SELECT 1 FROM ParBINProducto b JOIN EPosicionDiaria p ON p.CodigoProducto = b.Producto WHERE p.NumeroTarjeta = @Tarjeta AND b.BIN <> '419800') THEN 1 ELSE 0 END
-  UNION ALL SELECT 9, '09 Quedó en TarjetasSaldos',
-         CASE WHEN EXISTS (SELECT 1 FROM TarjetasSaldos WHERE NumeroTarjeta = @Tarjeta) THEN 1 ELSE 0 END
-  UNION ALL SELECT 10, '10 NO quedó en TarjetasEmpresasNuevas',
-         CASE WHEN NOT EXISTS (SELECT 1 FROM TarjetasEmpresasNuevas WHERE NoUsuario = @NoUsuario) THEN 1 ELSE 0 END
-  UNION ALL SELECT 11, '11 Quedó en TarjetasAnteriores',
-         CASE WHEN EXISTS (SELECT 1 FROM TarjetasAnteriores WHERE NumeroTarjeta = @Tarjeta) THEN 1 ELSE 0 END
-  UNION ALL SELECT 12, '12 Quedó en TarjetasProblemasF1 (su destino esperado)',
-         CASE WHEN EXISTS (SELECT 1 FROM TarjetasProblemasF1 WHERE NoUsuario = @NoUsuario) THEN 1 ELSE 0 END
-) x
-ORDER BY Orden;
-
--- Valores que usan los filtros, para ver el porqué
-SELECT p.NumeroTarjeta, p.NoUsuario, '[' + p.NoClienteUnico + ']' AS NoClienteUnico,
-       p.CodigoProducto, b.BIN, b.Empresarial, '[' + @CuentaClaro + ']' AS NoCuentaClaroTarjeta,
-       (SELECT COUNT(*) FROM EPosicionDiaria WHERE NumeroTarjeta = '0000000000000000'
-                                              AND NoCuentaClaro = @CuentaClaro) AS FilasCuentaClaro
-FROM EPosicionDiaria p
-LEFT JOIN ParBINProducto b ON b.Producto = p.CodigoProducto
-WHERE p.NumeroTarjeta = @Tarjeta;
+-- ¿En qué tabla final quedó la cuenta y con qué tarjeta?
+SELECT 'TarjetasPersonales' Tabla, NumeroTarjeta FROM TarjetasPersonales WHERE NoUsuario = @NoUsuario
+UNION ALL SELECT 'TarjetasCastigadas',  NumeroTarjeta FROM TarjetasCastigadas  WHERE NoUsuario = @NoUsuario
+UNION ALL SELECT 'TarjetasProblemasNC', NumeroTarjeta FROM TarjetasProblemasNC WHERE NoUsuario = @NoUsuario
+UNION ALL SELECT 'TarjetaNoRenovar',    NumeroTarjeta FROM TarjetaNoRenovar    WHERE NoUsuario = @NoUsuario
+UNION ALL SELECT 'TarjetasProblemasF1', NumeroTarjeta FROM TarjetasProblemasF1 WHERE NoUsuario = @NoUsuario
+UNION ALL SELECT 'TarjetasCanceladas',  NumeroTarjeta FROM TarjetasCanceladas  WHERE NoUsuario = @NoUsuario
+UNION ALL SELECT 'TarjetasEmpresariales', NumeroTarjeta FROM TarjetasEmpresariales WHERE NoUsuario = @NoUsuario;
