@@ -1,22 +1,6 @@
-SELECT [SDANO]
-      ,[SDMES]
-      ,[SDDIA]
-      ,[NUMCTAMST]
-      ,[CPFCORR]
-      ,[CANUCR]
-      ,[CODPRO]
-      ,[CODMONCPF]
-      ,[PLCODPLZ]
-      ,[PLTIPO]
-      ,[PLTIPLIM]
-      ,[CODPOLCXS]
-      ,CAST([CATAV1]   AS DECIMAL(9,2))  AS [CATAV1]    -- Tasa Interés
-      ,CAST([MTIA00]   AS DECIMAL(18,2)) AS [MTIA00]    -- Monto
-      ,CAST([CPFCUOTA] AS DECIMAL(18,2)) AS [CPFCUOTA]  -- Cuota
-      ,CAST([IDIA00]   AS DECIMAL(18,2)) AS [IDIA00]    -- Interés al Día
-      ,CAST([SDIA00]   AS DECIMAL(18,2)) AS [SDIA00]    -- Capital Pendiente
-      ,[CRNANT]
-FROM [FinanciamientosCoreHistorico]
-WHERE SDANO = YEAR(@Fecha)
-  AND SDMES = MONTH(@Fecha)
-  AND SDDIA = DAY(@Fecha)
+Ayudmae a realizas un query de insert a este archivo de AS400:
+TCATV3DAT.TCCTRARC
+
+Con esta data:
+FECHA_GENERACION	HORA_GENERACION	USUARIO_GENERACION	ARCHIVO_GENERADO	ESTADO_REGISTRO	FECHA_PROCESADO	HORA_PROCESADO	USUARIO_PROCESO
+2027-01-11	112258	HN66510   	DETATRXS  	G	          	      	          
